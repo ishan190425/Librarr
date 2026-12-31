@@ -68,6 +68,7 @@ namespace NzbDrone.Core.Configuration
         //Metadata
         string MetadataSource { get; set; }
         string MetadataSourceType { get; set; }
+        string HardcoverApiKey { get; set; }
         bool LegacyMigrationCompleted { get; set; }
         bool LegacyMigrationStarted { get; set; }
         int LegacyMigrationVersion { get; set; }

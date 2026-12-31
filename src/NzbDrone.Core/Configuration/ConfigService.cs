@@ -269,6 +269,13 @@ namespace NzbDrone.Core.Configuration
             set { SetValue("MetadataSource", value); }
         }
 
+        public string HardcoverApiKey
+        {
+            get { return GetValue("HardcoverApiKey", ""); }
+
+            set { SetValue("HardcoverApiKey", value); }
+        }
+
         public string MetadataSourceType
         {
             // Selector for the active metadata proxy: "BookInfo" (legacy

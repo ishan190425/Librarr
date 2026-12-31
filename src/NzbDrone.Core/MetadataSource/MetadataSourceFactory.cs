@@ -8,6 +8,7 @@ using NzbDrone.Core.Books.Model;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MetadataSource.BookInfo;
 using NzbDrone.Core.MetadataSource.Goodreads;
+using NzbDrone.Core.MetadataSource.Hardcover;
 using NzbDrone.Core.MetadataSource.OpenLibrary;
 
 namespace NzbDrone.Core.MetadataSource
@@ -39,10 +40,12 @@ namespace NzbDrone.Core.MetadataSource
     {
         public const string BookInfoSource = "BookInfo";
         public const string OpenLibrarySource = "OpenLibrary";
+        public const string HardcoverSource = "Hardcover";
 
         private readonly IConfigService _configService;
         private readonly BookInfoProxy _bookInfo;
         private readonly OpenLibraryProxy _openLibrary;
+        private readonly HardcoverProxy _hardcover;
         private readonly GoodreadsProxy _goodreadsProxy;
         private readonly OpenLibrarySeriesProxy _openLibrarySeries;
         private readonly IBookIdMappingRepository _mappingRepo;
@@ -52,6 +55,7 @@ namespace NzbDrone.Core.MetadataSource
         public MetadataSourceFactory(IConfigService configService,
                                      BookInfoProxy bookInfo,
                                      OpenLibraryProxy openLibrary,
+                                     HardcoverProxy hardcover,
                                      GoodreadsProxy goodreadsProxy,
                                      OpenLibrarySeriesProxy openLibrarySeries,
                                      IBookIdMappingRepository mappingRepo,
@@ -61,6 +65,7 @@ namespace NzbDrone.Core.MetadataSource
             _configService = configService;
             _bookInfo = bookInfo;
             _openLibrary = openLibrary;
+            _hardcover = hardcover;
             _goodreadsProxy = goodreadsProxy;
             _openLibrarySeries = openLibrarySeries;
             _mappingRepo = mappingRepo;
@@ -69,10 +74,30 @@ namespace NzbDrone.Core.MetadataSource
         }
 
         private bool IsOpenLibrary => _configService.MetadataSourceType.EqualsIgnoreCase(OpenLibrarySource);
+        private bool IsHardcover => _configService.MetadataSourceType.EqualsIgnoreCase(HardcoverSource);
 
         // IProvideAuthorInfo
         public Author GetAuthorInfo(string foreignAuthorId, bool useCache = true)
         {
+            if (IsHardcover)
+            {
+                if (HardcoverIdHelper.IsAuthorId(foreignAuthorId))
+                {
+                    return _hardcover.GetAuthorInfo(foreignAuthorId, useCache);
+                }
+
+                // Translate OL → Hardcover via mapping
+                var hcId = TranslateAuthorToHardcover(foreignAuthorId);
+                if (hcId != null)
+                {
+                    var author = _hardcover.GetAuthorInfo(hcId, useCache);
+                    return author != null ? RestoreLocalIdentityOnAuthor(author, foreignAuthorId) : null;
+                }
+
+                // Fall through to OL for unmapped authors
+                return _openLibrary.GetAuthorInfo(foreignAuthorId, useCache);
+            }
+
             if (!IsOpenLibrary)
             {
                 return _bookInfo.GetAuthorInfo(foreignAuthorId, useCache);
@@ -98,13 +123,33 @@ namespace NzbDrone.Core.MetadataSource
         }
 
         public HashSet<string> GetChangedAuthors(DateTime startTime)
-            => IsOpenLibrary
-                ? _openLibrary.GetChangedAuthors(startTime)
-                : _bookInfo.GetChangedAuthors(startTime);
+            => IsHardcover
+                ? _hardcover.GetChangedAuthors(startTime)
+                : IsOpenLibrary
+                    ? _openLibrary.GetChangedAuthors(startTime)
+                    : _bookInfo.GetChangedAuthors(startTime);
 
         // IProvideBookInfo
         public Tuple<string, Book, List<AuthorMetadata>> GetBookInfo(string id, bool useCache = true)
         {
+            if (IsHardcover)
+            {
+                if (HardcoverIdHelper.IsBookId(id))
+                {
+                    return _hardcover.GetBookInfo(id, useCache);
+                }
+
+                // Translate OL → Hardcover via mapping
+                var hcId = TranslateBookToHardcover(id);
+                if (hcId != null)
+                {
+                    var result = _hardcover.GetBookInfo(hcId, useCache);
+                    return result != null ? RestoreLocalIdentityOnBookInfo(result, originalForeignBookId: id) : null;
+                }
+
+                // Fall through to OL for unmapped books
+            }
+
             if (!IsOpenLibrary)
             {
                 return _bookInfo.GetBookInfo(id, useCache);
@@ -113,11 +158,11 @@ namespace NzbDrone.Core.MetadataSource
             var olWorkId = TranslateBookToOpenLibrary(id);
             var lookupId = olWorkId ?? id;
 
-            var result = _openLibrary.GetBookInfo(lookupId, useCache);
+            var result2 = _openLibrary.GetBookInfo(lookupId, useCache);
 
             return olWorkId != null
-                ? RestoreLocalIdentityOnBookInfo(result, originalForeignBookId: id)
-                : result;
+                ? RestoreLocalIdentityOnBookInfo(result2, originalForeignBookId: id)
+                : result2;
         }
 
         // BookIdMapping rows for authors carry the GoodReads id as
@@ -162,6 +207,13 @@ namespace NzbDrone.Core.MetadataSource
 
         public bool IsUnmappedLegacyBook(string foreignBookId)
         {
+            if (IsHardcover)
+            {
+                return foreignBookId.IsNotNullOrWhiteSpace() &&
+                       !HardcoverIdHelper.IsBookId(foreignBookId) &&
+                       TranslateBookToHardcover(foreignBookId) == null;
+            }
+
             return IsOpenLibrary &&
                    foreignBookId.IsNotNullOrWhiteSpace() &&
                    !OpenLibraryIdHelper.IsWorkId(foreignBookId) &&
@@ -170,6 +222,12 @@ namespace NzbDrone.Core.MetadataSource
 
         public bool IsLegacyBook(string foreignBookId)
         {
+            if (IsHardcover)
+            {
+                return foreignBookId.IsNotNullOrWhiteSpace() &&
+                       !HardcoverIdHelper.IsBookId(foreignBookId);
+            }
+
             return IsOpenLibrary &&
                    foreignBookId.IsNotNullOrWhiteSpace() &&
                    !OpenLibraryIdHelper.IsWorkId(foreignBookId);
@@ -177,6 +235,13 @@ namespace NzbDrone.Core.MetadataSource
 
         public bool IsUnmappedLegacyAuthor(string foreignAuthorId)
         {
+            if (IsHardcover)
+            {
+                return foreignAuthorId.IsNotNullOrWhiteSpace() &&
+                       !HardcoverIdHelper.IsAuthorId(foreignAuthorId) &&
+                       TranslateAuthorToHardcover(foreignAuthorId) == null;
+            }
+
             return IsOpenLibrary &&
                    foreignAuthorId.IsNotNullOrWhiteSpace() &&
                    !OpenLibraryIdHelper.IsAuthorId(foreignAuthorId) &&
@@ -315,6 +380,22 @@ namespace NzbDrone.Core.MetadataSource
             return Tuple.Create(restoredPrimaryAuthorId ?? result.Item1, book, authors);
         }
 
+        // Hardcover translation stubs — new additions get hc- IDs directly;
+        // existing OL entries fall through to OL until a reidentify migration
+        // builds BookIdMapping rows for them.
+        private string TranslateAuthorToHardcover(string foreignAuthorId)
+        {
+            // For now, only GoodReads IDs can be mapped via the existing mapping table.
+            // OL IDs are not yet mapped to Hardcover. New additions go straight to HC.
+            return null;
+        }
+
+        private string TranslateBookToHardcover(string foreignBookId)
+        {
+            // Same as author — no OL→HC mapping yet.
+            return null;
+        }
+
         private string ReverseBookId(string foreignBookId)
         {
             if (foreignBookId.IsNullOrWhiteSpace() || !OpenLibraryIdHelper.IsWorkId(foreignBookId))
@@ -354,31 +435,43 @@ namespace NzbDrone.Core.MetadataSource
 
         // ISearchForNewAuthor
         public List<Author> SearchForNewAuthor(string title)
-            => IsOpenLibrary
-                ? _openLibrary.SearchForNewAuthor(title)
-                : _bookInfo.SearchForNewAuthor(title);
+            => IsHardcover
+                ? _hardcover.SearchForNewAuthor(title)
+                : IsOpenLibrary
+                    ? _openLibrary.SearchForNewAuthor(title)
+                    : _bookInfo.SearchForNewAuthor(title);
 
         // ISearchForNewBook
         public List<Book> SearchForNewBook(string title, string author, bool getAllEditions = true)
-            => IsOpenLibrary
-                ? _openLibrary.SearchForNewBook(title, author, getAllEditions)
-                : _bookInfo.SearchForNewBook(title, author, getAllEditions);
+            => IsHardcover
+                ? _hardcover.SearchForNewBook(title, author, getAllEditions)
+                : IsOpenLibrary
+                    ? _openLibrary.SearchForNewBook(title, author, getAllEditions)
+                    : _bookInfo.SearchForNewBook(title, author, getAllEditions);
 
         public List<Book> SearchByIsbn(string isbn)
-            => IsOpenLibrary ? _openLibrary.SearchByIsbn(isbn) : _bookInfo.SearchByIsbn(isbn);
+            => IsHardcover
+                ? _hardcover.SearchByIsbn(isbn)
+                : IsOpenLibrary ? _openLibrary.SearchByIsbn(isbn) : _bookInfo.SearchByIsbn(isbn);
 
         public List<Book> SearchByAsin(string asin)
-            => IsOpenLibrary ? _openLibrary.SearchByAsin(asin) : _bookInfo.SearchByAsin(asin);
+            => IsHardcover
+                ? _hardcover.SearchByAsin(asin)
+                : IsOpenLibrary ? _openLibrary.SearchByAsin(asin) : _bookInfo.SearchByAsin(asin);
 
         public List<Book> SearchByForeignBookId(string foreignBookId, bool getAllEditions)
-            => IsOpenLibrary
-                ? _openLibrary.SearchByForeignBookId(foreignBookId, getAllEditions)
-                : _bookInfo.SearchByForeignBookId(foreignBookId, getAllEditions);
+            => IsHardcover
+                ? _hardcover.SearchByForeignBookId(foreignBookId, getAllEditions)
+                : IsOpenLibrary
+                    ? _openLibrary.SearchByForeignBookId(foreignBookId, getAllEditions)
+                    : _bookInfo.SearchByForeignBookId(foreignBookId, getAllEditions);
 
         // ISearchForNewEntity
         public List<object> SearchForNewEntity(string title)
-            => IsOpenLibrary
-                ? _openLibrary.SearchForNewEntity(title)
-                : _bookInfo.SearchForNewEntity(title);
+            => IsHardcover
+                ? _hardcover.SearchForNewEntity(title)
+                : IsOpenLibrary
+                    ? _openLibrary.SearchForNewEntity(title)
+                    : _bookInfo.SearchForNewEntity(title);
     }
 }
