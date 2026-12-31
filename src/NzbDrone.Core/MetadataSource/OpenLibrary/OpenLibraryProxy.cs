@@ -907,6 +907,74 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
             return new List<Book>();
         }
 
+        public HashSet<string> GetSeriesWorkIds(string foreignBookId)
+        {
+            var result = new HashSet<string>();
+            if (foreignBookId.IsNullOrWhiteSpace())
+            {
+                return result;
+            }
+
+            try
+            {
+                var (work, _) = FetchDocument<OpenLibraryWorkResource>("works", foreignBookId);
+                if (work?.Series == null || work.Series.Count == 0)
+                {
+                    return result;
+                }
+
+                var seriesKey = work.Series[0].Series?.Key;
+                if (seriesKey.IsNullOrWhiteSpace())
+                {
+                    return result;
+                }
+
+                var seriesId = seriesKey.Contains("/") ? seriesKey.Substring(seriesKey.LastIndexOf('/') + 1) : seriesKey;
+                var seriesRes = Send<OpenLibrarySeriesResource>(_requestBuilder.For($"series/{seriesId}.json").Build())?.Resource;
+                var seriesName = seriesRes?.Name;
+                if (seriesName.IsNullOrWhiteSpace())
+                {
+                    return result;
+                }
+
+                var authorKey = work.Authors?.FirstOrDefault()?.Author?.Key;
+                var authorId = authorKey != null && authorKey.Contains("/")
+                    ? authorKey.Substring(authorKey.LastIndexOf('/') + 1)
+                    : null;
+
+                HttpRequest searchReq;
+                if (authorId != null)
+                {
+                    searchReq = _requestBuilder.For($"search.json?author_key={authorId}&q={System.Net.WebUtility.UrlEncode(seriesName)}&fields=key&limit=50").Build();
+                }
+                else
+                {
+                    searchReq = _requestBuilder.For($"search.json?q={System.Net.WebUtility.UrlEncode(seriesName)}&fields=key&limit=50").Build();
+                }
+
+                var searchRes = Send<OpenLibrarySearchResource>(searchReq)?.Resource;
+                if (searchRes?.Docs != null)
+                {
+                    foreach (var doc in searchRes.Docs)
+                    {
+                        var key = doc.Key;
+                        if (key != null && key.StartsWith("/works/"))
+                        {
+                            result.Add(key.Substring("/works/".Length));
+                        }
+                    }
+                }
+
+                _logger.Debug("Series '{0}' has {1} sibling works for {2}", seriesName, result.Count, foreignBookId);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Failed to look up series for {0}", foreignBookId);
+            }
+
+            return result;
+        }
+
         public List<object> SearchForNewEntity(string title)
         {
             // Typed-prefix search shortcuts mirroring the BookInfoProxy

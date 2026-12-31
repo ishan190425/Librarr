@@ -7,6 +7,7 @@ using NLog;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.ImportLists.Exclusions;
 using NzbDrone.Core.MetadataSource;
+using NzbDrone.Core.MetadataSource.OpenLibrary;
 
 namespace NzbDrone.Core.Books
 {
@@ -23,6 +24,7 @@ namespace NzbDrone.Core.Books
         private readonly IBookService _bookService;
         private readonly IProvideBookInfo _bookInfo;
         private readonly IImportListExclusionService _importListExclusionService;
+        private readonly OpenLibraryProxy _openLibraryProxy;
         private readonly Logger _logger;
 
         public AddBookService(IAuthorService authorService,
@@ -30,6 +32,7 @@ namespace NzbDrone.Core.Books
                                IBookService bookService,
                                IProvideBookInfo bookInfo,
                                IImportListExclusionService importListExclusionService,
+                               OpenLibraryProxy openLibraryProxy,
                                Logger logger)
         {
             _authorService = authorService;
@@ -37,6 +40,7 @@ namespace NzbDrone.Core.Books
             _bookService = bookService;
             _bookInfo = bookInfo;
             _importListExclusionService = importListExclusionService;
+            _openLibraryProxy = openLibraryProxy;
             _logger = logger;
         }
 
@@ -92,7 +96,43 @@ namespace NzbDrone.Core.Books
             book.AuthorMetadataId = dbAuthor.AuthorMetadataId;
             _bookService.AddBook(book, doRefresh);
 
+            MonitorSeriesSiblings(book, dbAuthor);
+
             return book;
+        }
+
+        private void MonitorSeriesSiblings(Book addedBook, Author author)
+        {
+            try
+            {
+                var seriesWorkIds = _openLibraryProxy.GetSeriesWorkIds(addedBook.ForeignBookId);
+                if (seriesWorkIds.Count <= 1)
+                {
+                    return;
+                }
+
+                var authorBooks = _bookService.GetBooksByAuthor(author.Id);
+                var toMonitor = authorBooks
+                    .Where(b => !b.Monitored && seriesWorkIds.Contains(b.ForeignBookId))
+                    .ToList();
+
+                if (!toMonitor.Any())
+                {
+                    return;
+                }
+
+                _logger.Info("Auto-monitoring {0} series siblings for '{1}'", toMonitor.Count, addedBook.Title);
+
+                foreach (var sibling in toMonitor)
+                {
+                    sibling.Monitored = true;
+                    _bookService.UpdateBook(sibling);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "Series auto-monitoring failed for '{0}'", addedBook.Title);
+            }
         }
 
         public List<Book> AddBooks(List<Book> books, bool doRefresh = true)

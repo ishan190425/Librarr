@@ -39,6 +39,15 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary.Resources
         // for why a List<int> cannot be trusted to bind on its own.
         [JsonConverter(typeof(OpenLibraryIdListConverter))]
         public List<int> Covers { get; set; }
+
+        // Series links — e.g. [{"series":{"key":"/series/OL334582L"},"position":"1"}]
+        public List<OpenLibrarySeriesLink> Series { get; set; }
+    }
+
+    public class OpenLibrarySeriesLink
+    {
+        public OpenLibraryKey Series { get; set; }
+        public string Position { get; set; }
     }
 
     public class OpenLibraryAuthorLink
