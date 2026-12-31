@@ -6,6 +6,9 @@ using NzbDrone.Core.Books;
 using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.Messaging.Commands;
+using NzbDrone.Core.Configuration;
+using NzbDrone.Core.MetadataSource;
+using NzbDrone.Core.MetadataSource.Hardcover;
 using NzbDrone.Core.MetadataSource.OpenLibrary;
 using Readarr.Http;
 
@@ -22,6 +25,8 @@ namespace Readarr.Api.V1.Series
         private readonly IManageCommandQueue _commandQueueManager;
         private readonly IAddBookService _addBookService;
         private readonly OpenLibraryProxy _openLibraryProxy;
+        private readonly HardcoverProxy _hardcoverProxy;
+        private readonly IConfigService _configService;
         private readonly Logger _logger;
 
         public SeriesController(ISeriesService seriesService,
@@ -32,6 +37,8 @@ namespace Readarr.Api.V1.Series
             IManageCommandQueue commandQueueManager,
             IAddBookService addBookService,
             OpenLibraryProxy openLibraryProxy,
+            HardcoverProxy hardcoverProxy,
+            IConfigService configService,
             Logger logger)
         {
             _seriesService = seriesService;
@@ -42,6 +49,8 @@ namespace Readarr.Api.V1.Series
             _commandQueueManager = commandQueueManager;
             _addBookService = addBookService;
             _openLibraryProxy = openLibraryProxy;
+            _hardcoverProxy = hardcoverProxy;
+            _configService = configService;
             _logger = logger;
         }
 
@@ -124,7 +133,9 @@ namespace Readarr.Api.V1.Series
             if (seedBook != null)
             {
                 var existingForeignIds = existingBooks.Select(b => b.ForeignBookId).ToHashSet();
-                var seriesWorkIds = _openLibraryProxy.GetSeriesWorkIds(seedBook.ForeignBookId);
+                var seriesWorkIds = _configService.MetadataSourceType.Equals("Hardcover", global::System.StringComparison.OrdinalIgnoreCase)
+                    ? _hardcoverProxy.GetSeriesWorkIds(seedBook.ForeignBookId)
+                    : _openLibraryProxy.GetSeriesWorkIds(seedBook.ForeignBookId);
 
                 foreach (var workId in seriesWorkIds)
                 {
