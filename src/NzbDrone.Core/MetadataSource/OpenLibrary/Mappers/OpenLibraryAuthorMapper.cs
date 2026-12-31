@@ -217,7 +217,7 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary.Mappers
                         seriesDict[seriesId] = entry;
                     }
 
-                    int seriesPosition = 0;
+                    var seriesPosition = 0;
                     if (!string.IsNullOrEmpty(sl.Position))
                     {
                         int.TryParse(sl.Position.Split('.')[0], out seriesPosition);
