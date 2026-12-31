@@ -17,6 +17,7 @@ using NzbDrone.Core.MediaFiles.Events;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.MetadataSource.OpenLibrary;
+using NzbDrone.Core.Profiles.Metadata;
 using NzbDrone.Core.Validation;
 using NzbDrone.Core.Validation.Paths;
 using NzbDrone.Http.REST.Attributes;
@@ -38,6 +39,7 @@ namespace Readarr.Api.V1.Books
         protected readonly IAuthorService _authorService;
         protected readonly IEditionService _editionService;
         protected readonly IAddBookService _addBookService;
+        protected readonly IMetadataProfileService _metadataProfileService;
         protected readonly OpenLibraryProxy _openLibraryProxy;
         protected readonly MetadataSourceFactory _metadataSourceFactory;
 
@@ -54,6 +56,7 @@ namespace Readarr.Api.V1.Books
                           IBroadcastSignalRMessage signalRBroadcaster,
                           QualityProfileExistsValidator qualityProfileExistsValidator,
                           MetadataProfileExistsValidator metadataProfileExistsValidator,
+                          IMetadataProfileService metadataProfileService,
                           OpenLibraryProxy openLibraryProxy,
                           MetadataSourceFactory metadataSourceFactory)
 
@@ -62,6 +65,7 @@ namespace Readarr.Api.V1.Books
             _authorService = authorService;
             _editionService = editionService;
             _addBookService = addBookService;
+            _metadataProfileService = metadataProfileService;
             _openLibraryProxy = openLibraryProxy;
             _metadataSourceFactory = metadataSourceFactory;
 
@@ -92,6 +96,8 @@ namespace Readarr.Api.V1.Books
 
                 var authors = metadataTask.GetAwaiter().GetResult().ToDictionary(x => x.AuthorMetadataId);
 
+                var profiles = _metadataProfileService.All().ToDictionary(x => x.Id);
+
                 foreach (var book in books)
                 {
                     book.Author = authors[book.AuthorMetadataId];
@@ -105,6 +111,8 @@ namespace Readarr.Api.V1.Books
                     }
                 }
 
+                books = ApplyMetadataProfileFilter(books, profiles);
+
                 return MapToResource(books, false);
             }
 
@@ -116,6 +124,8 @@ namespace Readarr.Api.V1.Books
                 var editions = _editionService.GetEditionsByAuthor(authorId.Value)
                     .GroupBy(x => x.BookId)
                     .ToDictionary(x => x.Key, y => y.ToList());
+
+                var profiles = _metadataProfileService.All().ToDictionary(x => x.Id);
 
                 foreach (var book in books)
                 {
@@ -129,6 +139,8 @@ namespace Readarr.Api.V1.Books
                         book.Editions = new List<Edition>();
                     }
                 }
+
+                books = ApplyMetadataProfileFilter(books, profiles);
 
                 return MapToResource(books, false);
             }
@@ -288,6 +300,89 @@ namespace Readarr.Api.V1.Books
             }
 
             return Accepted(MapToResource(_bookService.GetBooks(resource.BookIds), false));
+        }
+
+        private static string NormalizeLang(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return "null";
+            }
+
+            raw = raw.ToLowerInvariant().Trim().Replace('_', '-');
+            var idx = raw.IndexOf('-');
+            return idx > 0 ? raw.Substring(0, idx) : raw;
+        }
+
+        private List<Book> ApplyMetadataProfileFilter(List<Book> books, Dictionary<int, MetadataProfile> profiles)
+        {
+            var result = new List<Book>();
+
+            foreach (var book in books)
+            {
+                var author = book.Author?.Value;
+                if (author == null)
+                {
+                    continue;
+                }
+
+                // Always keep books that were manually added
+                if (book.AddOptions?.AddType == BookAddType.Manual)
+                {
+                    result.Add(book);
+                    continue;
+                }
+
+                // Always keep monitored books
+                if (book.Monitored)
+                {
+                    result.Add(book);
+                    continue;
+                }
+
+                if (!profiles.TryGetValue(author.MetadataProfileId, out var profile))
+                {
+                    result.Add(book);
+                    continue;
+                }
+
+                // Apply popularity filter
+                if (profile.MinPopularity > 0 &&
+                    profile.MinPopularity < MetadataProfileService.NONE_PROFILE_MIN_POPULARITY &&
+                    book.Ratings.Popularity < profile.MinPopularity)
+                {
+                    continue;
+                }
+
+                // Skip books with no editions loaded
+                if (!book.Editions.Value.Any())
+                {
+                    continue;
+                }
+
+                // Filter editions by allowed languages
+                if (profile.AllowedLanguages.IsNotNullOrWhiteSpace())
+                {
+                    var allowed = new HashSet<string>(
+                        profile.AllowedLanguages.Trim(',').Split(',')
+                            .Select(x => NormalizeLang(x)));
+
+                    var matchingEditions = book.Editions.Value
+                        .Where(e => allowed.Contains(NormalizeLang(e.Language)))
+                        .ToList();
+
+                    if (!matchingEditions.Any())
+                    {
+                        continue;
+                    }
+
+                    book.Editions = matchingEditions;
+                }
+
+                result.Add(book);
+            }
+
+            return result;
         }
 
         [NonAction]
