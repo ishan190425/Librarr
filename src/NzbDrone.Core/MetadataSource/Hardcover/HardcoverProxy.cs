@@ -462,14 +462,12 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
 
         private List<Author> ParseAuthorSearchResults(HardcoverSearchData searchData)
         {
-            if (searchData?.Search?.Results == null)
+            if (searchData?.Search?.Results.IsNullOrWhiteSpace() == true)
             {
                 return new List<Author>();
             }
 
-            // Results is a Typesense response — deserialize the JSON string
-            var resultsJson = JsonConvert.SerializeObject(searchData.Search.Results);
-            var typesenseResult = JsonConvert.DeserializeObject<TypesenseResponse>(resultsJson);
+            var typesenseResult = JsonConvert.DeserializeObject<TypesenseResponse>(searchData.Search.Results);
 
             if (typesenseResult?.Hits == null)
             {
@@ -515,13 +513,12 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
 
         private List<Book> ParseBookSearchResults(HardcoverSearchData searchData)
         {
-            if (searchData?.Search?.Results == null)
+            if (searchData?.Search?.Results.IsNullOrWhiteSpace() == true)
             {
                 return new List<Book>();
             }
 
-            var resultsJson = JsonConvert.SerializeObject(searchData.Search.Results);
-            var typesenseResult = JsonConvert.DeserializeObject<TypesenseResponse>(resultsJson);
+            var typesenseResult = JsonConvert.DeserializeObject<TypesenseResponse>(searchData.Search.Results);
 
             if (typesenseResult?.Hits == null)
             {

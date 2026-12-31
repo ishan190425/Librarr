@@ -23,7 +23,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
 
     public class HardcoverSearchResult
     {
-        public List<HardcoverSearchHit> Results { get; set; }
+        public string Results { get; set; }
     }
 
     public class HardcoverSearchHit
