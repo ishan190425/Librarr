@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NzbDrone.Core.Books
 {
     public interface ISeriesService
     {
+        List<Series> GetAll();
         Series FindById(string foreignSeriesId);
         List<Series> FindById(List<string> foreignSeriesId);
         List<Series> GetByAuthorMetadataId(int authorMetadataId);
@@ -20,6 +22,11 @@ namespace NzbDrone.Core.Books
         public SeriesService(ISeriesRepository seriesRepository)
         {
             _seriesRepository = seriesRepository;
+        }
+
+        public List<Series> GetAll()
+        {
+            return _seriesRepository.All().ToList();
         }
 
         public Series FindById(string foreignSeriesId)

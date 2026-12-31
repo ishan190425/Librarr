@@ -99,10 +99,58 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                     throw new OpenLibraryException("OL author not found: {0}", foreignAuthorId);
                 }
 
-                return (Author: authorDoc, Works: FetchAllWorks(resolvedId));
+                var works = FetchAllWorks(resolvedId);
+                var seriesNames = ResolveSeriesNames(works);
+                return (Author: authorDoc, Works: works, SeriesNames: seriesNames);
             });
 
-            return OpenLibraryAuthorMapper.ToAuthor(resources.Author, resources.Works);
+            return OpenLibraryAuthorMapper.ToAuthor(resources.Author, resources.Works, resources.SeriesNames);
+        }
+
+        private Dictionary<string, string> ResolveSeriesNames(OpenLibraryAuthorWorksResource works)
+        {
+            var result = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+            if (works?.Entries == null)
+            {
+                return result;
+            }
+
+            var seriesKeys = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (var w in works.Entries)
+            {
+                if (w?.Series == null)
+                {
+                    continue;
+                }
+
+                foreach (var sl in w.Series)
+                {
+                    var key = sl.Series?.Key;
+                    if (key.IsNotNullOrWhiteSpace())
+                    {
+                        var id = key.Contains("/") ? key.Substring(key.LastIndexOf('/') + 1) : key;
+                        seriesKeys.Add(id);
+                    }
+                }
+            }
+
+            foreach (var id in seriesKeys)
+            {
+                try
+                {
+                    var res = Send<OpenLibrarySeriesResource>(_requestBuilder.For($"series/{id}.json").Build())?.Resource;
+                    if (res?.Name.IsNotNullOrWhiteSpace() == true)
+                    {
+                        result[id] = res.Name;
+                    }
+                }
+                catch (System.Exception ex)
+                {
+                    _logger.Debug(ex, "Could not resolve OL series {0}", id);
+                }
+            }
+
+            return result;
         }
 
         // An author's complete works list, read a page at a time.

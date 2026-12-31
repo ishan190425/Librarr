@@ -8,7 +8,7 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary.Mappers
 {
     internal static class OpenLibraryAuthorMapper
     {
-        public static Author ToAuthor(OpenLibraryAuthorResource resource, OpenLibraryAuthorWorksResource works)
+        public static Author ToAuthor(OpenLibraryAuthorResource resource, OpenLibraryAuthorWorksResource works, Dictionary<string, string> seriesNames = null)
         {
             var metadata = ToMetadata(resource);
 
@@ -31,19 +31,12 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary.Mappers
                 metadata.WorkCount = works.Size;
             }
 
-            // Series stays empty for OL — OL doesn't model series at the
-            // author level; per-work series links surface during book
-            // refresh via OpenLibrarySeriesProxy. Initialising to an
-            // empty list (rather than leaving the LazyLoaded null)
-            // avoids the NRE in RefreshAuthorService.UpdateEntity:141
-            // (`local.Series = remote.Series.Value`) on every Add-Author
-            // refresh.
             var author = new Author
             {
                 Metadata = metadata,
                 CleanName = Parser.Parser.CleanAuthorName(metadata.Name),
                 Monitored = true,
-                Series = new List<Series>(),
+                Series = ExtractSeries(works, seriesNames),
                 Books = ToSlimBooks(works, metadata),
             };
 
@@ -174,6 +167,83 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary.Mappers
 
             // TODO Phase 4: links → Links list (homepage, wikipedia).
             return metadata;
+        }
+
+        private static List<Series> ExtractSeries(OpenLibraryAuthorWorksResource works, Dictionary<string, string> seriesNames)
+        {
+            if (works?.Entries == null || seriesNames == null || seriesNames.Count == 0)
+            {
+                return new List<Series>();
+            }
+
+            var seriesDict = new Dictionary<string, (Series Series, List<SeriesBookLink> Links)>(System.StringComparer.OrdinalIgnoreCase);
+
+            foreach (var w in works.Entries)
+            {
+                if (w?.Series == null || w.Key.IsNullOrWhiteSpace())
+                {
+                    continue;
+                }
+
+                var workKey = ExtractKey(w.Key);
+
+                foreach (var sl in w.Series)
+                {
+                    var rawKey = sl.Series?.Key;
+                    if (rawKey.IsNullOrWhiteSpace())
+                    {
+                        continue;
+                    }
+
+                    var seriesId = rawKey.Contains("/") ? rawKey.Substring(rawKey.LastIndexOf('/') + 1) : rawKey;
+
+                    if (!seriesNames.TryGetValue(seriesId, out var name))
+                    {
+                        continue;
+                    }
+
+                    if (!seriesDict.TryGetValue(seriesId, out var entry))
+                    {
+                        var series = new Series
+                        {
+                            ForeignSeriesId = seriesId,
+                            Title = name,
+                            Description = string.Empty,
+                            Numbered = true,
+                            WorkCount = 0,
+                            PrimaryWorkCount = 0,
+                        };
+                        entry = (series, new List<SeriesBookLink>());
+                        seriesDict[seriesId] = entry;
+                    }
+
+                    int seriesPosition = 0;
+                    if (!string.IsNullOrEmpty(sl.Position))
+                    {
+                        int.TryParse(sl.Position.Split('.')[0], out seriesPosition);
+                    }
+
+                    var link = new SeriesBookLink
+                    {
+                        Position = sl.Position ?? string.Empty,
+                        SeriesPosition = seriesPosition,
+                        IsPrimary = true,
+                        Book = new Book { ForeignBookId = workKey, Title = w.Title ?? string.Empty },
+                    };
+                    entry.Links.Add(link);
+                }
+            }
+
+            var result = new List<Series>();
+            foreach (var kv in seriesDict.Values)
+            {
+                kv.Series.LinkItems = kv.Links;
+                kv.Series.WorkCount = kv.Links.Count;
+                kv.Series.PrimaryWorkCount = kv.Links.Count;
+                result.Add(kv.Series);
+            }
+
+            return result;
         }
 
         private static string ExtractKey(string olKey)

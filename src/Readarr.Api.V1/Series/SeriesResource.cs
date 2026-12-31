@@ -8,6 +8,7 @@ namespace Readarr.Api.V1.Series
     {
         public string Title { get; set; }
         public string Description { get; set; }
+        public int WorkCount { get; set; }
         public List<SeriesBookLinkResource> Links { get; set; }
     }
 
@@ -20,12 +21,15 @@ namespace Readarr.Api.V1.Series
                 return null;
             }
 
+            var links = model.LinkItems?.IsLoaded == true ? model.LinkItems.Value?.ToResource() : null;
+
             return new SeriesResource
             {
                 Id = model.Id,
                 Title = model.Title,
                 Description = model.Description,
-                Links = model.LinkItems.Value.ToResource()
+                WorkCount = model.WorkCount,
+                Links = links ?? new List<SeriesBookLinkResource>()
             };
         }
 

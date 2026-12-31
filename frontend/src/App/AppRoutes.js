@@ -8,6 +8,7 @@ import AuthorDetailsPageConnector from 'Author/Details/AuthorDetailsPageConnecto
 import AuthorIndexConnector from 'Author/Index/AuthorIndexConnector';
 import BookDetailsPageConnector from 'Book/Details/BookDetailsPageConnector';
 import BookIndexConnector from 'Book/Index/BookIndexConnector';
+import SeriesIndexConnector from 'Series/Index/SeriesIndexConnector';
 import BookshelfConnector from 'Bookshelf/BookshelfConnector';
 import CalendarPageConnector from 'Calendar/CalendarPageConnector';
 import NotFound from 'Components/NotFound';
@@ -106,6 +107,12 @@ function AppRoutes(props) {
         exact={true}
         path="/books"
         component={BookIndexConnector}
+      />
+
+      <Route
+        exact={true}
+        path="/series"
+        component={SeriesIndexConnector}
       />
 
       <Route

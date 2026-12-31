@@ -16,9 +16,14 @@ namespace Readarr.Api.V1.Series
         }
 
         [HttpGet]
-        public List<SeriesResource> GetSeries(int authorId)
+        public List<SeriesResource> GetSeries([FromQuery] int? authorId)
         {
-            return _seriesService.GetByAuthorId(authorId).ToResource();
+            if (authorId.HasValue)
+            {
+                return _seriesService.GetByAuthorId(authorId.Value).ToResource();
+            }
+
+            return _seriesService.GetAll().ToResource();
         }
     }
 }
