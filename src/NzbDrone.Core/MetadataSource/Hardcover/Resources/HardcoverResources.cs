@@ -23,7 +23,8 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
 
     public class HardcoverSearchResult
     {
-        public string Results { get; set; }
+        [JsonProperty("results")]
+        public Newtonsoft.Json.Linq.JObject Results { get; set; }
     }
 
     public class HardcoverSearchHit
