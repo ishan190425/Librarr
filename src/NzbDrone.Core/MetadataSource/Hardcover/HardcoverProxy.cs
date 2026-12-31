@@ -493,11 +493,11 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                     metadata.NameLastFirst = metadata.Name.ToLastFirst();
                     metadata.SortNameLastFirst = metadata.NameLastFirst?.ToLowerInvariant();
 
-                    if (doc.Image.IsNotNullOrWhiteSpace())
+                    if (doc.Image?.Url.IsNotNullOrWhiteSpace() == true)
                     {
                         metadata.Images = new List<MediaCoverEntity>
                         {
-                            new MediaCoverEntity { Url = doc.Image, CoverType = MediaCoverTypes.Poster }
+                            new MediaCoverEntity { Url = doc.Image.Url, CoverType = MediaCoverTypes.Poster }
                         };
                     }
 
@@ -533,9 +533,9 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                     var doc = h.Document;
                     var foreignBookId = HardcoverIdHelper.BookId(doc.Id);
                     var images = new List<MediaCoverEntity>();
-                    if (doc.Image.IsNotNullOrWhiteSpace())
+                    if (doc.Image?.Url.IsNotNullOrWhiteSpace() == true)
                     {
-                        images.Add(new MediaCoverEntity { Url = doc.Image, CoverType = MediaCoverTypes.Cover });
+                        images.Add(new MediaCoverEntity { Url = doc.Image.Url, CoverType = MediaCoverTypes.Cover });
                     }
 
                     var placeholderEdition = new Edition
@@ -631,7 +631,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             public int? ReleaseYear { get; set; }
 
             [JsonProperty("image")]
-            public string Image { get; set; }
+            public TypesenseImage Image { get; set; }
 
             [JsonProperty("activities_count")]
             public int? ActivitiesCount { get; set; }
@@ -641,6 +641,12 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
 
             [JsonProperty("author_names")]
             public List<string> AuthorNames { get; set; }
+        }
+
+        private class TypesenseImage
+        {
+            [JsonProperty("url")]
+            public string Url { get; set; }
         }
     }
 
