@@ -93,7 +93,7 @@ class SeriesIndex extends Component {
                             {item.title}
                           </div>
                           <div className={styles.bookCount}>
-                            {item.links ? item.links.length : item.workCount} {item.links && item.links.length === 1 ? 'book' : 'books'}
+                            {item.links ? item.links.length : item.workCount} in library
                           </div>
                         </div>
 
@@ -103,7 +103,7 @@ class SeriesIndex extends Component {
                             isSpinning={isSearching}
                             onPress={() => onSearchSeriesPress(item.id)}
                           >
-                            Search & Monitor All
+                            Add & Search All Books
                           </SpinnerButton>
                         </div>
                       </div>

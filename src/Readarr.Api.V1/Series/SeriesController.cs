@@ -1,10 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.AspNetCore.Mvc;
+using NLog;
 using NzbDrone.Core.Books;
 using NzbDrone.Core.IndexerSearch;
 using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.Messaging.Commands;
+using NzbDrone.Core.MetadataSource.OpenLibrary;
 using Readarr.Http;
 
 namespace Readarr.Api.V1.Series
@@ -18,13 +20,19 @@ namespace Readarr.Api.V1.Series
         private readonly IEditionService _editionService;
         private readonly IMapCoversToLocal _coverService;
         private readonly IManageCommandQueue _commandQueueManager;
+        private readonly IAddBookService _addBookService;
+        private readonly OpenLibraryProxy _openLibraryProxy;
+        private readonly Logger _logger;
 
         public SeriesController(ISeriesService seriesService,
             ISeriesBookLinkRepository seriesBookLinkRepository,
             IBookService bookService,
             IEditionService editionService,
             IMapCoversToLocal coverService,
-            IManageCommandQueue commandQueueManager)
+            IManageCommandQueue commandQueueManager,
+            IAddBookService addBookService,
+            OpenLibraryProxy openLibraryProxy,
+            Logger logger)
         {
             _seriesService = seriesService;
             _seriesBookLinkRepository = seriesBookLinkRepository;
@@ -32,6 +40,9 @@ namespace Readarr.Api.V1.Series
             _editionService = editionService;
             _coverService = coverService;
             _commandQueueManager = commandQueueManager;
+            _addBookService = addBookService;
+            _openLibraryProxy = openLibraryProxy;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -99,17 +110,58 @@ namespace Readarr.Api.V1.Series
         public IActionResult SearchSeries(int id)
         {
             var links = _seriesBookLinkRepository.GetLinksBySeries(id);
-            var bookIds = links.Select(l => l.BookId).ToList();
 
-            if (!bookIds.Any())
+            if (!links.Any())
             {
                 return NotFound();
             }
 
-            _bookService.SetMonitored(bookIds, true);
-            _commandQueueManager.Push(new BookSearchCommand(bookIds));
+            var bookIds = links.Select(l => l.BookId).ToList();
+            var existingBooks = _bookService.GetBooks(bookIds);
 
-            return Ok(new { monitored = bookIds.Count });
+            var addedCount = 0;
+            var seedBook = existingBooks.FirstOrDefault();
+            if (seedBook != null)
+            {
+                var existingForeignIds = existingBooks.Select(b => b.ForeignBookId).ToHashSet();
+                var seriesWorkIds = _openLibraryProxy.GetSeriesWorkIds(seedBook.ForeignBookId);
+
+                foreach (var workId in seriesWorkIds)
+                {
+                    if (existingForeignIds.Contains(workId))
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        var newBook = new Book
+                        {
+                            ForeignBookId = workId,
+                            Monitored = true,
+                            AddOptions = new AddBookOptions
+                            {
+                                SearchForNewBook = true
+                            }
+                        };
+
+                        _addBookService.AddBook(newBook);
+                        addedCount++;
+                        _logger.Info("Added series book {0} from Open Library", workId);
+                    }
+                    catch (System.Exception ex)
+                    {
+                        _logger.Warn(ex, "Failed to add series book {0}", workId);
+                    }
+                }
+            }
+
+            var updatedLinks = _seriesBookLinkRepository.GetLinksBySeries(id);
+            var allBookIds = updatedLinks.Select(l => l.BookId).ToList();
+            _bookService.SetMonitored(allBookIds, true);
+            _commandQueueManager.Push(new BookSearchCommand(allBookIds));
+
+            return Ok(new { monitored = allBookIds.Count, added = addedCount });
         }
     }
 }
