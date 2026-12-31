@@ -144,7 +144,6 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Mappers
                 {
                     Value = resource.Rating.HasValue ? (decimal)resource.Rating.Value : 0m,
                     Votes = resource.RatingsCount ?? 0,
-                    Popularity = (decimal)(resource.UsersReadCount ?? 0),
                 },
                 AnyEditionOk = true,
                 Monitored = true,

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Threading;
 using LazyCache;
 using LazyCache.Providers;
@@ -61,7 +62,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 _cache.Remove(cacheKey);
             }
 
-            return _cache.GetOrAdd(cacheKey, AuthorCacheTtl, () =>
+            return _cache.GetOrAdd(cacheKey, () =>
             {
                 var result = ExecuteQuery<HardcoverAuthorWorksData>(
                     HardcoverQueries.GetAuthorById,
@@ -70,7 +71,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 return result?.AuthorByPk != null
                     ? HardcoverMapper.ToAuthor(result.AuthorByPk)
                     : null;
-            });
+            }, DateTimeOffset.UtcNow.Add(AuthorCacheTtl));
         }
 
         public HashSet<string> GetChangedAuthors(DateTime startTime)
@@ -96,7 +97,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 _cache.Remove(cacheKey);
             }
 
-            return _cache.GetOrAdd(cacheKey, BookCacheTtl, () =>
+            return _cache.GetOrAdd(cacheKey, () =>
             {
                 var result = ExecuteQuery<HardcoverBookData>(
                     HardcoverQueries.GetBookById,
@@ -104,7 +105,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
 
                 if (result?.BookByPk == null)
                 {
-                    return null;
+                    return (Tuple<string, Book, List<AuthorMetadata>>)null;
                 }
 
                 var hcBook = result.BookByPk;
@@ -131,7 +132,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 var primaryAuthorId = primaryAuthor?.ForeignAuthorId ?? string.Empty;
 
                 return Tuple.Create(primaryAuthorId, book, authorMetadataList);
-            });
+            }, DateTimeOffset.UtcNow.Add(BookCacheTtl));
         }
 
         public List<CoverCandidate> GetCoverCandidates(string foreignBookId)
@@ -161,14 +162,14 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
         public List<Author> SearchForNewAuthor(string title)
         {
             var cacheKey = $"hc:search:author:{title?.ToLowerInvariant()}";
-            return _cache.GetOrAdd(cacheKey, SearchCacheTtl, () =>
+            return _cache.GetOrAdd(cacheKey, () =>
             {
                 var result = ExecuteQuery<HardcoverSearchData>(
                     HardcoverQueries.SearchAuthors,
                     new { q = title });
 
                 return ParseAuthorSearchResults(result);
-            }) ?? new List<Author>();
+            }, DateTimeOffset.UtcNow.Add(SearchCacheTtl)) ?? new List<Author>();
         }
 
         // ISearchForNewBook
@@ -176,14 +177,14 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
         {
             var query = author.IsNotNullOrWhiteSpace() ? $"{title} {author}" : title;
             var cacheKey = $"hc:search:book:{query?.ToLowerInvariant()}";
-            return _cache.GetOrAdd(cacheKey, SearchCacheTtl, () =>
+            return _cache.GetOrAdd(cacheKey, () =>
             {
                 var result = ExecuteQuery<HardcoverSearchData>(
                     HardcoverQueries.SearchBooks,
                     new { q = query });
 
                 return ParseBookSearchResults(result);
-            }) ?? new List<Book>();
+            }, DateTimeOffset.UtcNow.Add(SearchCacheTtl)) ?? new List<Book>();
         }
 
         public List<Book> SearchByIsbn(string isbn)
@@ -265,10 +266,12 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 }
 
                 var cacheKey = $"hc:series:{seriesId.Value}";
-                var seriesResult = _cache.GetOrAdd(cacheKey, SeriesCacheTtl, () =>
-                    ExecuteQuery<HardcoverSeriesData>(
+                var seriesResult = _cache.GetOrAdd(
+                    cacheKey,
+                    () => ExecuteQuery<HardcoverSeriesData>(
                         HardcoverQueries.GetSeriesById,
-                        new { id = seriesId.Value }));
+                        new { id = seriesId.Value }),
+                    DateTimeOffset.UtcNow.Add(SeriesCacheTtl));
 
                 if (seriesResult?.SeriesByPk?.BookSeries == null)
                 {
@@ -432,8 +435,12 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                 catch (global::System.Exception ex) when (attempt < MaxRetries)
                 {
                     var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt + 1));
-                    _logger.Warn(ex, "Hardcover request failed (attempt {0}/{1}), retrying in {2}s",
-                        attempt + 1, MaxRetries + 1, delay.TotalSeconds);
+                    _logger.Warn(
+                        ex,
+                        "Hardcover request failed (attempt {0}/{1}), retrying in {2}s",
+                        attempt + 1,
+                        MaxRetries + 1,
+                        delay.TotalSeconds);
                     Thread.Sleep(delay);
                 }
             }
@@ -561,8 +568,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                         Ratings = new Ratings
                         {
                             Value = 5.0m,
-                            Votes = 200,
-                            Popularity = doc.ActivitiesCount ?? 0,
+                            Votes = doc.ActivitiesCount ?? 0,
                         },
                     };
                 })
