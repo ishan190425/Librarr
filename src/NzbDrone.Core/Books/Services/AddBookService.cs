@@ -6,7 +6,9 @@ using FluentValidation.Results;
 using NLog;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.ImportLists.Exclusions;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.MetadataSource;
+using NzbDrone.Core.MetadataSource.Hardcover;
 using NzbDrone.Core.MetadataSource.OpenLibrary;
 
 namespace NzbDrone.Core.Books
@@ -25,6 +27,8 @@ namespace NzbDrone.Core.Books
         private readonly IProvideBookInfo _bookInfo;
         private readonly IImportListExclusionService _importListExclusionService;
         private readonly OpenLibraryProxy _openLibraryProxy;
+        private readonly HardcoverProxy _hardcoverProxy;
+        private readonly IConfigService _configService;
         private readonly Logger _logger;
 
         public AddBookService(IAuthorService authorService,
@@ -33,6 +37,8 @@ namespace NzbDrone.Core.Books
                                IProvideBookInfo bookInfo,
                                IImportListExclusionService importListExclusionService,
                                OpenLibraryProxy openLibraryProxy,
+                               HardcoverProxy hardcoverProxy,
+                               IConfigService configService,
                                Logger logger)
         {
             _authorService = authorService;
@@ -41,6 +47,8 @@ namespace NzbDrone.Core.Books
             _bookInfo = bookInfo;
             _importListExclusionService = importListExclusionService;
             _openLibraryProxy = openLibraryProxy;
+            _hardcoverProxy = hardcoverProxy;
+            _configService = configService;
             _logger = logger;
         }
 
@@ -105,7 +113,9 @@ namespace NzbDrone.Core.Books
         {
             try
             {
-                var seriesWorkIds = _openLibraryProxy.GetSeriesWorkIds(addedBook.ForeignBookId);
+                var seriesWorkIds = _configService.MetadataSourceType.Equals("Hardcover", global::System.StringComparison.OrdinalIgnoreCase)
+                    ? _hardcoverProxy.GetSeriesWorkIds(addedBook.ForeignBookId)
+                    : _openLibraryProxy.GetSeriesWorkIds(addedBook.ForeignBookId);
                 if (seriesWorkIds.Count <= 1)
                 {
                     return;
