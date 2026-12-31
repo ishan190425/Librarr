@@ -5,6 +5,7 @@ namespace NzbDrone.Core.Books
 {
     public interface ISeriesService
     {
+        Series GetById(int id);
         List<Series> GetAll();
         Series FindById(string foreignSeriesId);
         List<Series> FindById(List<string> foreignSeriesId);
@@ -22,6 +23,11 @@ namespace NzbDrone.Core.Books
         public SeriesService(ISeriesRepository seriesRepository)
         {
             _seriesRepository = seriesRepository;
+        }
+
+        public Series GetById(int id)
+        {
+            return _seriesRepository.Get(id);
         }
 
         public List<Series> GetAll()
