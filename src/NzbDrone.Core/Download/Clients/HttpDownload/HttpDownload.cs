@@ -51,6 +51,7 @@ namespace NzbDrone.Core.Download.Clients.HttpDownload
                 ext = ".pdf";
             }
 
+            var downloadId = Guid.NewGuid().ToString("N");
             var outputFolder = Path.Combine(Settings.DownloadFolder, title);
             _diskProvider.CreateFolder(outputFolder);
 
@@ -61,9 +62,9 @@ namespace NzbDrone.Core.Download.Clients.HttpDownload
 
             File.WriteAllBytes(filePath, response.ResponseData);
 
-            _logger.Debug("HTTP Download succeeded, saved to: {0}", filePath);
+            _logger.Debug("HTTP Download succeeded, saved to: {0} (id: {1})", filePath, downloadId);
 
-            return null;
+            return downloadId;
         }
 
         public override IEnumerable<DownloadClientItem> GetItems()
