@@ -149,7 +149,7 @@ namespace Readarr.Api.V1.Series
                         addedCount++;
                         _logger.Info("Added series book {0} from Open Library", workId);
                     }
-                    catch (System.Exception ex)
+                    catch (global::System.Exception ex)
                     {
                         _logger.Warn(ex, "Failed to add series book {0}", workId);
                     }
