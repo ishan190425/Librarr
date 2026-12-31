@@ -990,14 +990,15 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                     ? authorKey.Substring(authorKey.LastIndexOf('/') + 1)
                     : null;
 
+                var encodedName = System.Net.WebUtility.UrlEncode(seriesName);
                 HttpRequest searchReq;
                 if (authorId != null)
                 {
-                    searchReq = _requestBuilder.For($"search.json?author_key={authorId}&q={System.Net.WebUtility.UrlEncode(seriesName)}&fields=key&limit=50").Build();
+                    searchReq = _requestBuilder.For($"search.json?author_key={authorId}&q={encodedName}&fields=key,title,edition_count&limit=50").Build();
                 }
                 else
                 {
-                    searchReq = _requestBuilder.For($"search.json?q={System.Net.WebUtility.UrlEncode(seriesName)}&fields=key&limit=50").Build();
+                    searchReq = _requestBuilder.For($"search.json?q={encodedName}&fields=key,title,edition_count&limit=50").Build();
                 }
 
                 var searchRes = Send<OpenLibrarySearchResource>(searchReq)?.Resource;
@@ -1006,10 +1007,28 @@ namespace NzbDrone.Core.MetadataSource.OpenLibrary
                     foreach (var doc in searchRes.Docs)
                     {
                         var key = doc.Key;
-                        if (key != null && key.StartsWith("/works/"))
+                        if (key == null || !key.StartsWith("/works/"))
                         {
-                            result.Add(key.Substring("/works/".Length));
+                            continue;
                         }
+
+                        var docTitle = doc.Title ?? string.Empty;
+                        var lower = docTitle.ToLowerInvariant();
+
+                        // Skip box sets, compilations, coloring books, graphic novels, trivia
+                        if (lower.Contains("box set") ||
+                            lower.Contains("collection.") ||
+                            lower.Contains("coloring") ||
+                            lower.Contains("graphic novel") ||
+                            lower.Contains("trivia") ||
+                            lower.Contains("quizzes") ||
+                            docTitle.Count(c => c == '/') >= 2)
+                        {
+                            _logger.Debug("Skipping compilation/boxset: {0}", docTitle);
+                            continue;
+                        }
+
+                        result.Add(key.Substring("/works/".Length));
                     }
                 }
 
