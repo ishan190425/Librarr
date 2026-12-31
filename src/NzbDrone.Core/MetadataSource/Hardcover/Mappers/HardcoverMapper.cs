@@ -137,9 +137,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Mappers
                 TitleSlug = foreignBookId,
                 Title = resource.Title,
                 CleanTitle = Parser.Parser.CleanAuthorName(resource.Title),
-                Overview = resource.Description,
                 ReleaseDate = releaseDate ?? PlaceholderReleaseDate.Value,
-                PageCount = resource.Pages ?? 0,
                 Ratings = new Ratings
                 {
                     Value = resource.Rating.HasValue ? (decimal)resource.Rating.Value : 0m,
@@ -289,6 +287,8 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Mappers
                 ForeignEditionId = foreignBookId,
                 TitleSlug = foreignBookId,
                 Title = resource.Title,
+                Overview = resource.Description ?? string.Empty,
+                PageCount = resource.Pages ?? 0,
                 Monitored = true,
                 Images = images,
             };

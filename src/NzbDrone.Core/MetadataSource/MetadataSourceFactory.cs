@@ -90,8 +90,8 @@ namespace NzbDrone.Core.MetadataSource
                 var hcId = TranslateAuthorToHardcover(foreignAuthorId);
                 if (hcId != null)
                 {
-                    var author = _hardcover.GetAuthorInfo(hcId, useCache);
-                    return author != null ? RestoreLocalIdentityOnAuthor(author, foreignAuthorId) : null;
+                    var hcAuthor = _hardcover.GetAuthorInfo(hcId, useCache);
+                    return hcAuthor != null ? RestoreLocalIdentityOnAuthor(hcAuthor, foreignAuthorId) : null;
                 }
 
                 // Fall through to OL for unmapped authors
