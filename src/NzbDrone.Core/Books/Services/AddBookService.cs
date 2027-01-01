@@ -4,6 +4,7 @@ using System.Linq;
 using FluentValidation;
 using FluentValidation.Results;
 using NLog;
+using NzbDrone.Common.Extensions;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.ImportLists.Exclusions;
@@ -195,7 +196,6 @@ namespace NzbDrone.Core.Books
             newBook.Added = DateTime.UtcNow;
 
             newBook.Editions = tuple.Item2.Editions.Value;
-            var sourcePick = newBook.Editions.Value.FirstOrDefault(x => x.Monitored);
             newBook.Editions.Value.ForEach(x => x.Monitored = false);
 
             // Pick the previously-monitored edition by foreign id when
@@ -204,13 +204,9 @@ namespace NzbDrone.Core.Books
             // ForeignEditionId (no edition keys are exposed in the
             // search response), so the slim id never matches any of the
             // real M-keyed editions returned by GetBookInfo. Fall back
-            // to the edition the mapper chose in that case — the user is
-            // adding the work, and AddBook marks this edition as theirs,
-            // so a refresh keeps it. Taking whichever edition the source
-            // happened to list first would lock in a translation or a
-            // coverless printing.
+            // to an English edition with an ISBN, then any edition.
             var monitoredEdition = (editionId == null ? null : newBook.Editions.Value.FirstOrDefault(x => x.ForeignEditionId == editionId))
-                ?? sourcePick
+                ?? PreferEnglishEdition(newBook.Editions.Value, newBook.Title)
                 ?? newBook.Editions.Value.FirstOrDefault();
             if (monitoredEdition != null)
             {
@@ -221,6 +217,33 @@ namespace NzbDrone.Core.Books
             newBook.AuthorMetadata = metadata;
 
             return newBook;
+        }
+
+        private static Edition PreferEnglishEdition(List<Edition> editions)
+        {
+            return null;
+        }
+
+        private static Edition PreferEnglishEdition(List<Edition> editions, string workTitle)
+        {
+            if (editions == null || editions.Count == 0 || workTitle.IsNullOrWhiteSpace())
+            {
+                return null;
+            }
+
+            var cleanWork = workTitle.ToLowerInvariant().Trim();
+
+            return editions.FirstOrDefault(e =>
+                       e.Title.IsNotNullOrWhiteSpace() &&
+                       e.Isbn13.IsNotNullOrWhiteSpace() &&
+                       e.Title.ToLowerInvariant().Trim() == cleanWork)
+                   ?? editions.FirstOrDefault(e =>
+                       e.Title.IsNotNullOrWhiteSpace() &&
+                       e.Title.ToLowerInvariant().Trim() == cleanWork)
+                   ?? editions.FirstOrDefault(e =>
+                       e.Title.IsNotNullOrWhiteSpace() &&
+                       e.Isbn13.IsNotNullOrWhiteSpace() &&
+                       e.Title.ToLowerInvariant().Trim().StartsWith(cleanWork));
         }
     }
 }

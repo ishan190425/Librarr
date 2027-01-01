@@ -9,6 +9,7 @@ using NzbDrone.Core.MediaCover;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.MetadataSource.Hardcover;
 using NzbDrone.Core.MetadataSource.OpenLibrary;
+using NzbDrone.Core.RootFolders;
 using Readarr.Http;
 
 namespace Readarr.Api.V1.Series
@@ -26,6 +27,7 @@ namespace Readarr.Api.V1.Series
         private readonly OpenLibraryProxy _openLibraryProxy;
         private readonly HardcoverProxy _hardcoverProxy;
         private readonly IConfigService _configService;
+        private readonly IRootFolderService _rootFolderService;
         private readonly Logger _logger;
 
         public SeriesController(ISeriesService seriesService,
@@ -38,6 +40,7 @@ namespace Readarr.Api.V1.Series
             OpenLibraryProxy openLibraryProxy,
             HardcoverProxy hardcoverProxy,
             IConfigService configService,
+            IRootFolderService rootFolderService,
             Logger logger)
         {
             _seriesService = seriesService;
@@ -50,6 +53,7 @@ namespace Readarr.Api.V1.Series
             _openLibraryProxy = openLibraryProxy;
             _hardcoverProxy = hardcoverProxy;
             _configService = configService;
+            _rootFolderService = rootFolderService;
             _logger = logger;
         }
 
@@ -183,6 +187,7 @@ namespace Readarr.Api.V1.Series
             }
 
             var addedCount = 0;
+            var rootFolder = _rootFolderService.All().FirstOrDefault()?.Path ?? string.Empty;
 
             // Create the series record
             var series = new global::NzbDrone.Core.Books.Series
@@ -205,6 +210,7 @@ namespace Readarr.Api.V1.Series
                         AddOptions = new AddBookOptions { SearchForNewBook = true }
                     };
 
+                    newBook.Author.Value.RootFolderPath = rootFolder;
                     var added = _addBookService.AddBook(newBook);
 
                     if (added?.Id > 0)
@@ -268,6 +274,11 @@ namespace Readarr.Api.V1.Series
             var seedBook = existingBooks.FirstOrDefault();
             if (seedBook != null)
             {
+                var seedAuthor = seedBook.Author?.Value;
+                var rootFolder = seedAuthor?.Path != null
+                    ? global::System.IO.Path.GetDirectoryName(seedAuthor.Path)
+                    : _rootFolderService.All().FirstOrDefault()?.Path;
+
                 var existingForeignIds = existingBooks.Select(b => b.ForeignBookId).ToHashSet();
                 var seriesWorkIdsWithPositions = _configService.MetadataSourceType.Equals("Hardcover", global::System.StringComparison.OrdinalIgnoreCase)
                     ? _hardcoverProxy.GetSeriesWorkIdsWithPositions(seedBook.ForeignBookId)
@@ -293,6 +304,7 @@ namespace Readarr.Api.V1.Series
                             }
                         };
 
+                        newBook.Author.Value.RootFolderPath = rootFolder ?? string.Empty;
                         var addedBook = _addBookService.AddBook(newBook);
                         addedCount++;
 
