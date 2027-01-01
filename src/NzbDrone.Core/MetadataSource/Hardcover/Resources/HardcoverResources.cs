@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
 {
@@ -40,7 +41,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
         public HardcoverImage CachedImage { get; set; }
 
         [JsonProperty("cached_contributors")]
-        public string CachedContributors { get; set; }
+        public JToken CachedContributors { get; set; }
 
         public string Document { get; set; }
 
@@ -87,10 +88,10 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
         public HardcoverImage CachedImage { get; set; }
 
         [JsonProperty("cached_contributors")]
-        public string CachedContributors { get; set; }
+        public JToken CachedContributors { get; set; }
 
         [JsonProperty("cached_tags")]
-        public string CachedTags { get; set; }
+        public JToken CachedTags { get; set; }
 
         public List<HardcoverBookContribution> Contributions { get; set; }
 
