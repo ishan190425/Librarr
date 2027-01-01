@@ -60,9 +60,61 @@
 }
 
 .bookCount {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--disabledColor);
   font-size: 12px;
   margin-top: 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--textColor);
+  }
+}
+
+.expandIcon {
+  flex-shrink: 0;
+}
+
+.bookList {
+  padding: 0 10px 8px;
+  border-top: 1px solid var(--borderColor);
+  margin: 0 10px;
+  padding-top: 8px;
+}
+
+.bookListItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--textColor);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--linkHoverColor);
+  }
+}
+
+.bookPosition {
+  flex-shrink: 0;
+  width: 28px;
+  color: var(--disabledColor);
+  font-size: 11px;
+  text-align: right;
+}
+
+.bookListTitle {
+  @add-mixin truncate;
+
+  flex: 1;
+}
+
+.monitoredIcon {
+  flex-shrink: 0;
+  color: var(--primaryColor);
 }
 
 .actions {

@@ -91,6 +91,17 @@
   color: var(--white);
 }
 
+.seriesLink {
+  color: var(--white);
+  text-decoration: none;
+  opacity: 0.8;
+
+  &:hover {
+    opacity: 1;
+    text-decoration: underline;
+  }
+}
+
 .duration {
   margin-right: 15px;
 }

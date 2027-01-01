@@ -2,6 +2,7 @@ import moment from 'moment';
 import PropTypes from 'prop-types';
 import React, { Component } from 'react';
 import TextTruncate from 'react-text-truncate';
+import { Link } from 'react-router-dom';
 import AuthorNameLink from 'Author/AuthorNameLink';
 import BookCover from 'Book/BookCover';
 import HeartRating from 'Components/HeartRating';
@@ -130,9 +131,17 @@ class BookDetailsHeader extends Component {
             </Measure>
 
             <div className={styles.details}>
-              <div>
-                {seriesTitle}
-              </div>
+              {
+                !!seriesTitle &&
+                  <div>
+                    <Link
+                      className={styles.seriesLink}
+                      to="/series"
+                    >
+                      {seriesTitle}
+                    </Link>
+                  </div>
+              }
 
               <div>
                 <AuthorNameLink

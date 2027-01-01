@@ -65,8 +65,29 @@ namespace Readarr.Api.V1.Series
             foreach (var series in allSeries)
             {
                 var links = _seriesBookLinkRepository.GetLinksBySeries(series.Id);
-                var bookIds = links.Select(l => l.BookId).ToList();
-                var books = _bookService.GetBooks(bookIds);
+                var validLinks = links.Where(l => l.BookId > 0).ToList();
+                var bookIds = validLinks.Select(l => l.BookId).Distinct().ToList();
+
+                List<Book> books;
+                try
+                {
+                    books = _bookService.GetBooks(bookIds);
+                }
+                catch
+                {
+                    books = bookIds.SelectMany(id =>
+                    {
+                        try
+                        {
+                            return new[] { _bookService.GetBook(id) };
+                        }
+                        catch
+                        {
+                            return global::System.Array.Empty<Book>();
+                        }
+                    }).ToList();
+                }
+
                 var bookDict = books.ToDictionary(b => b.Id);
 
                 var monitoredEditions = _editionService.GetEditionsByBook(bookIds)
@@ -74,7 +95,7 @@ namespace Readarr.Api.V1.Series
                     .GroupBy(e => e.BookId)
                     .ToDictionary(g => g.Key, g => g.First());
 
-                var linkResources = links
+                var linkResources = validLinks
                     .OrderBy(l => l.SeriesPosition)
                     .Select(l =>
                     {
