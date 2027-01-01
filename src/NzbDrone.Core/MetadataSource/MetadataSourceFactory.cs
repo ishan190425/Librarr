@@ -148,6 +148,7 @@ namespace NzbDrone.Core.MetadataSource
                 }
 
                 // Fall through to OL for unmapped books
+                return _openLibrary.GetBookInfo(id, useCache);
             }
 
             if (!IsOpenLibrary)

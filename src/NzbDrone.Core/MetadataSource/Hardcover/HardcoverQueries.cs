@@ -29,7 +29,7 @@ query ($id: Int!) {
     id title subtitle slug description release_year release_date pages
     rating ratings_count users_count users_read_count
     cached_image cached_contributors cached_tags
-    contributions { role author { id name slug cached_image } }
+    contributions { author { id name slug cached_image } }
     book_series { position series { id name slug books_count primary_books_count is_completed } }
     editions { id title edition_format pages release_date isbn_10 isbn_13 asin cached_image publisher { name } }
   }
@@ -41,7 +41,7 @@ query ($title: String!) {
     id title subtitle slug description release_year release_date pages
     rating ratings_count users_count users_read_count
     cached_image cached_contributors
-    contributions { role author { id name slug } }
+    contributions { author { id name slug } }
     book_series { position series { id name slug } }
   }
 }";
@@ -51,7 +51,6 @@ query ($id: Int!) {
   authors_by_pk(id: $id) {
     id name slug bio born_year death_year cached_image
     contributions(order_by: {book: {release_year: desc_nulls_last}}) {
-      role
       book {
         id title slug release_year release_date pages
         rating ratings_count cached_image cached_contributors
@@ -71,7 +70,7 @@ query ($id: Int!) {
       book {
         id title slug release_year release_date pages
         rating ratings_count cached_image cached_contributors
-        contributions { role author { id name slug } }
+        contributions { author { id name slug } }
         editions { id title edition_format pages release_date isbn_10 isbn_13 asin cached_image publisher { name } }
       }
     }
@@ -92,7 +91,7 @@ query ($isbn: String!) {
     id title edition_format pages release_date isbn_10 isbn_13 asin
     cached_image publisher { name }
     book { id title slug release_year cached_image cached_contributors
-           contributions { role author { id name slug } } }
+           contributions { author { id name slug } } }
   }
 }";
 
@@ -102,7 +101,7 @@ query ($isbn: String!) {
     id title edition_format pages release_date isbn_10 isbn_13 asin
     cached_image publisher { name }
     book { id title slug release_year cached_image cached_contributors
-           contributions { role author { id name slug } } }
+           contributions { author { id name slug } } }
   }
 }";
 
@@ -112,7 +111,7 @@ query ($asin: String!) {
     id title edition_format pages release_date isbn_10 isbn_13 asin
     cached_image publisher { name }
     book { id title slug release_year cached_image cached_contributors
-           contributions { role author { id name slug } } }
+           contributions { author { id name slug } } }
   }
 }";
     }
