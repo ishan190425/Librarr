@@ -63,11 +63,11 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Mappers
             metadata.NameLastFirst = metadata.Name.ToLastFirst();
             metadata.SortNameLastFirst = metadata.NameLastFirst?.ToLowerInvariant();
 
-            if (resource.CachedImage.IsNotNullOrWhiteSpace())
+            if (resource.CachedImage?.Url.IsNotNullOrWhiteSpace() == true)
             {
                 metadata.Images = new List<MediaCoverEntity>
                 {
-                    new MediaCoverEntity { Url = resource.CachedImage, CoverType = MediaCoverTypes.Poster }
+                    new MediaCoverEntity { Url = resource.CachedImage.Url, CoverType = MediaCoverTypes.Poster }
                 };
             }
 
@@ -94,11 +94,11 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Mappers
             metadata.NameLastFirst = metadata.Name.ToLastFirst();
             metadata.SortNameLastFirst = metadata.NameLastFirst?.ToLowerInvariant();
 
-            if (resource.CachedImage.IsNotNullOrWhiteSpace())
+            if (resource.CachedImage?.Url.IsNotNullOrWhiteSpace() == true)
             {
                 metadata.Images = new List<MediaCoverEntity>
                 {
-                    new MediaCoverEntity { Url = resource.CachedImage, CoverType = MediaCoverTypes.Poster }
+                    new MediaCoverEntity { Url = resource.CachedImage.Url, CoverType = MediaCoverTypes.Poster }
                 };
             }
 
@@ -259,7 +259,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Mappers
 
         public static CoverCandidate ToCoverCandidate(HardcoverEdition edition)
         {
-            var imageUrl = edition.CachedImage;
+            var imageUrl = edition.CachedImage?.Url;
             if (imageUrl.IsNullOrWhiteSpace())
             {
                 return null;
@@ -277,9 +277,9 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Mappers
         private static Edition MakePlaceholderEdition(string foreignBookId, HardcoverBook resource)
         {
             var images = new List<MediaCoverEntity>();
-            if (resource.CachedImage.IsNotNullOrWhiteSpace())
+            if (resource.CachedImage?.Url.IsNotNullOrWhiteSpace() == true)
             {
-                images.Add(new MediaCoverEntity { Url = resource.CachedImage, CoverType = MediaCoverTypes.Cover });
+                images.Add(new MediaCoverEntity { Url = resource.CachedImage.Url, CoverType = MediaCoverTypes.Cover });
             }
 
             return new Edition
@@ -297,7 +297,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Mappers
         private static List<MediaCoverEntity> BuildEditionImages(HardcoverEdition edition)
         {
             var images = new List<MediaCoverEntity>();
-            var url = edition.CachedImage;
+            var url = edition.CachedImage?.Url;
             if (url.IsNotNullOrWhiteSpace())
             {
                 images.Add(new MediaCoverEntity { Url = url, CoverType = MediaCoverTypes.Cover });

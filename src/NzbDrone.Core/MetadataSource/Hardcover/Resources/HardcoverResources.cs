@@ -37,7 +37,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
         public int? ReleaseYear { get; set; }
 
         [JsonProperty("cached_image")]
-        public string CachedImage { get; set; }
+        public HardcoverImage CachedImage { get; set; }
 
         [JsonProperty("cached_contributors")]
         public string CachedContributors { get; set; }
@@ -84,7 +84,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
         public int? UsersReadCount { get; set; }
 
         [JsonProperty("cached_image")]
-        public string CachedImage { get; set; }
+        public HardcoverImage CachedImage { get; set; }
 
         [JsonProperty("cached_contributors")]
         public string CachedContributors { get; set; }
@@ -144,7 +144,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
         public int? UsersCount { get; set; }
 
         [JsonProperty("cached_image")]
-        public string CachedImage { get; set; }
+        public HardcoverImage CachedImage { get; set; }
 
         public List<HardcoverBookContribution> Contributions { get; set; }
     }
@@ -209,7 +209,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
         public HardcoverImage Image { get; set; }
 
         [JsonProperty("cached_image")]
-        public string CachedImage { get; set; }
+        public HardcoverImage CachedImage { get; set; }
 
         public HardcoverPublisher Publisher { get; set; }
 
@@ -247,7 +247,7 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
         public int? DeathYear { get; set; }
 
         [JsonProperty("cached_image")]
-        public string CachedImage { get; set; }
+        public HardcoverImage CachedImage { get; set; }
 
         public List<HardcoverContributionWithBook> Contributions { get; set; }
     }
