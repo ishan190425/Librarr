@@ -1,3 +1,102 @@
+.searchContainer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 0;
+}
+
+.searchIconContainer {
+  flex-shrink: 0;
+  color: var(--disabledColor);
+}
+
+.searchInput {
+  flex: 1;
+}
+
+.searchResults {
+  margin-bottom: 20px;
+  border: 1px solid var(--borderColor);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.searchResultItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borderColor);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.searchResultImage {
+  width: 40px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.searchResultNoImage {
+  width: 40px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--cardAlternateBackgroundColor);
+  border-radius: 3px;
+  flex-shrink: 0;
+  color: var(--disabledColor);
+}
+
+.searchResultInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.searchResultTitle {
+  @add-mixin truncate;
+
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.searchResultMeta {
+  font-size: 12px;
+  color: var(--disabledColor);
+  margin-top: 2px;
+}
+
+.searchResultAction {
+  flex-shrink: 0;
+}
+
+.inLibrary {
+  color: var(--successColor);
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.addButton {
+  composes: button from '~Components/Link/SpinnerButton.css';
+
+  padding: 6px 12px;
+  border-radius: 4px;
+  background-color: var(--primaryColor);
+  color: var(--white);
+  font-size: 12px;
+  cursor: pointer;
+  border: none;
+
+  &:hover {
+    opacity: 0.85;
+  }
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

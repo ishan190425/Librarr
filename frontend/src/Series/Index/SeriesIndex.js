@@ -3,12 +3,14 @@ import React, { Component } from 'react';
 import { Link } from 'react-router-dom';
 import AuthorPoster from 'Author/AuthorPoster';
 import Icon from 'Components/Icon';
+import TextInput from 'Components/Form/TextInput';
 import LoadingIndicator from 'Components/Loading/LoadingIndicator';
 import SpinnerButton from 'Components/Link/SpinnerButton';
 import PageContent from 'Components/Page/PageContent';
 import PageContentBody from 'Components/Page/PageContentBody';
 import PageToolbar from 'Components/Page/Toolbar/PageToolbar';
 import { icons } from 'Helpers/Props';
+import createAjaxRequest from 'Utilities/createAjaxRequest';
 import translate from 'Utilities/String/translate';
 import styles from './SeriesIndex.css';
 
@@ -31,8 +33,13 @@ class SeriesIndex extends Component {
   constructor(props) {
     super(props);
     this.state = {
-      expandedSeriesIds: []
+      expandedSeriesIds: [],
+      searchTerm: '',
+      searchResults: [],
+      isSearching: false,
+      addingSeriesIds: []
     };
+    this._searchTimeout = null;
   }
 
   onToggleExpand = (seriesId) => {
@@ -47,6 +54,65 @@ class SeriesIndex extends Component {
     });
   };
 
+  onSearchChange = ({ value }) => {
+    this.setState({ searchTerm: value });
+
+    if (this._searchTimeout) {
+      clearTimeout(this._searchTimeout);
+    }
+
+    if (!value.trim()) {
+      this.setState({ searchResults: [], isSearching: false });
+      return;
+    }
+
+    this.setState({ isSearching: true });
+
+    this._searchTimeout = setTimeout(() => {
+      const ajax = createAjaxRequest({
+        url: '/api/v1/series/lookup',
+        data: { term: value },
+        dataType: 'json'
+      });
+
+      ajax.request.done((data) => {
+        this.setState({ searchResults: data, isSearching: false });
+      });
+
+      ajax.request.fail(() => {
+        this.setState({ searchResults: [], isSearching: false });
+      });
+    }, 400);
+  };
+
+  onAddSeriesPress = (hardcoverId) => {
+    this.setState((state) => ({
+      addingSeriesIds: [...state.addingSeriesIds, hardcoverId]
+    }));
+
+    const ajax = createAjaxRequest({
+      url: `/api/v1/series/add/${hardcoverId}`,
+      method: 'POST',
+      dataType: 'json'
+    });
+
+    ajax.request.done(() => {
+      this.setState((state) => ({
+        addingSeriesIds: state.addingSeriesIds.filter((id) => id !== hardcoverId),
+        searchTerm: '',
+        searchResults: []
+      }));
+
+      this.props.fetchSeries();
+    });
+
+    ajax.request.fail(() => {
+      this.setState((state) => ({
+        addingSeriesIds: state.addingSeriesIds.filter((id) => id !== hardcoverId)
+      }));
+    });
+  };
+
   render() {
     const {
       isFetching,
@@ -57,12 +123,84 @@ class SeriesIndex extends Component {
       onSearchSeriesPress
     } = this.props;
 
-    const { expandedSeriesIds } = this.state;
+    const { expandedSeriesIds, searchTerm, searchResults, isSearching, addingSeriesIds } = this.state;
 
     return (
       <PageContent title={translate('Series')}>
         <PageToolbar />
         <PageContentBody>
+          <div className={styles.searchContainer}>
+            <div className={styles.searchIconContainer}>
+              <Icon
+                name={icons.SEARCH}
+                size={18}
+              />
+            </div>
+
+            <TextInput
+              className={styles.searchInput}
+              name="seriesSearch"
+              value={searchTerm}
+              placeholder="Search for a series to add..."
+              onChange={this.onSearchChange}
+            />
+          </div>
+
+          {
+            isSearching &&
+              <LoadingIndicator />
+          }
+
+          {
+            !isSearching && searchResults.length > 0 &&
+              <div className={styles.searchResults}>
+                {
+                  searchResults.map((result) => (
+                    <div
+                      key={result.id}
+                      className={styles.searchResultItem}
+                    >
+                      {
+                        result.imageUrl ?
+                          <img
+                            className={styles.searchResultImage}
+                            src={result.imageUrl}
+                            alt={result.title}
+                          /> :
+                          <div className={styles.searchResultNoImage}>
+                            <Icon name={icons.BOOK} size={20} />
+                          </div>
+                      }
+
+                      <div className={styles.searchResultInfo}>
+                        <div className={styles.searchResultTitle}>
+                          {result.title}
+                        </div>
+
+                        <div className={styles.searchResultMeta}>
+                          {result.booksCount} books
+                        </div>
+                      </div>
+
+                      <div className={styles.searchResultAction}>
+                        {
+                          result.inLibrary ?
+                            <span className={styles.inLibrary}>In Library</span> :
+                            <SpinnerButton
+                              className={styles.addButton}
+                              isSpinning={addingSeriesIds.includes(result.id)}
+                              onPress={() => this.onAddSeriesPress(result.id)}
+                            >
+                              Add Series
+                            </SpinnerButton>
+                        }
+                      </div>
+                    </div>
+                  ))
+                }
+              </div>
+          }
+
           {
             isFetching && !isPopulated &&
               <LoadingIndicator />
@@ -190,7 +328,8 @@ SeriesIndex.propTypes = {
   items: PropTypes.arrayOf(PropTypes.object).isRequired,
   error: PropTypes.object,
   searchingSeriesIds: PropTypes.arrayOf(PropTypes.number).isRequired,
-  onSearchSeriesPress: PropTypes.func.isRequired
+  onSearchSeriesPress: PropTypes.func.isRequired,
+  fetchSeries: PropTypes.func.isRequired
 };
 
 export default SeriesIndex;

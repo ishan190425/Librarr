@@ -135,6 +135,103 @@ namespace Readarr.Api.V1.Series
             return result;
         }
 
+        [HttpGet("lookup")]
+        public IActionResult LookupSeries([FromQuery] string term)
+        {
+            if (string.IsNullOrWhiteSpace(term))
+            {
+                return Ok(new List<object>());
+            }
+
+            var results = _hardcoverProxy.SearchForNewSeries(term);
+
+            var existingSeries = _seriesService.GetAll()
+                .Select(s => s.ForeignSeriesId)
+                .ToHashSet();
+
+            var response = results.Select(r => new
+            {
+                id = r.Id,
+                foreignSeriesId = $"hc-s-{r.Id}",
+                title = r.Name,
+                booksCount = r.BooksCount,
+                imageUrl = r.ImageUrl,
+                inLibrary = existingSeries.Contains($"hc-s-{r.Id}")
+            });
+
+            return Ok(response);
+        }
+
+        [HttpPost("add/{hardcoverId}")]
+        public IActionResult AddSeries(int hardcoverId)
+        {
+            var foreignSeriesId = $"hc-s-{hardcoverId}";
+
+            var existing = _seriesService.GetAll()
+                .FirstOrDefault(s => s.ForeignSeriesId == foreignSeriesId);
+
+            if (existing != null)
+            {
+                return Ok(new { seriesId = existing.Id, message = "Series already exists", added = 0 });
+            }
+
+            var workIds = _hardcoverProxy.GetSeriesWorkIdsWithPositions(foreignSeriesId, true);
+
+            if (!workIds.Any())
+            {
+                return NotFound(new { message = "Series not found on Hardcover" });
+            }
+
+            var addedCount = 0;
+
+            // Create the series record
+            var series = new global::NzbDrone.Core.Books.Series
+            {
+                ForeignSeriesId = foreignSeriesId,
+                Title = "New Series",
+                Numbered = true,
+            };
+
+            _seriesService.InsertMany(new List<global::NzbDrone.Core.Books.Series> { series });
+
+            foreach (var (workId, position) in workIds)
+            {
+                try
+                {
+                    var newBook = new Book
+                    {
+                        ForeignBookId = workId,
+                        Monitored = true,
+                        AddOptions = new AddBookOptions { SearchForNewBook = true }
+                    };
+
+                    var added = _addBookService.AddBook(newBook);
+
+                    if (added?.Id > 0)
+                    {
+                        int.TryParse(position, out var posInt);
+                        var link = new SeriesBookLink
+                        {
+                            SeriesId = series.Id,
+                            BookId = added.Id,
+                            Position = position,
+                            SeriesPosition = posInt,
+                            IsPrimary = true
+                        };
+
+                        _seriesBookLinkRepository.Insert(link);
+                        addedCount++;
+                    }
+                }
+                catch (global::System.Exception ex)
+                {
+                    _logger.Warn(ex, "Failed to add series book {0}", workId);
+                }
+            }
+
+            return Ok(new { seriesId = series.Id, added = addedCount });
+        }
+
         [HttpPost("{id}/search")]
         public IActionResult SearchSeries(int id)
         {

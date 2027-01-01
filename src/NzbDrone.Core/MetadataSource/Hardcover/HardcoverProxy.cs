@@ -329,6 +329,16 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             return result;
         }
 
+        public List<(string WorkId, string Position)> GetSeriesWorkIdsWithPositions(string foreignId, bool isSeries)
+        {
+            if (isSeries)
+            {
+                return GetSeriesWorkIdsBySeriesId(foreignId);
+            }
+
+            return GetSeriesWorkIdsWithPositions(foreignId);
+        }
+
         public List<(string WorkId, string Position)> GetSeriesWorkIdsWithPositions(string foreignBookId)
         {
             var result = new List<(string WorkId, string Position)>();
@@ -396,6 +406,106 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             }
 
             return result;
+        }
+
+        private List<(string WorkId, string Position)> GetSeriesWorkIdsBySeriesId(string foreignSeriesId)
+        {
+            var result = new List<(string WorkId, string Position)>();
+            var idStr = foreignSeriesId.Replace("hc-s-", string.Empty);
+            if (!int.TryParse(idStr, out var seriesId))
+            {
+                return result;
+            }
+
+            try
+            {
+                var cacheKey = $"hc:series:{seriesId}";
+
+                HardcoverSeriesData SeriesFactory() => ExecuteQuery<HardcoverSeriesData>(
+                    HardcoverQueries.GetSeriesById,
+                    new { id = seriesId });
+
+                var seriesResult = _cache.GetOrAdd(cacheKey, SeriesFactory, DateTimeOffset.UtcNow.Add(SeriesCacheTtl));
+
+                if (seriesResult?.SeriesByPk?.BookSeries == null)
+                {
+                    return result;
+                }
+
+                var byPosition = new Dictionary<string, (int BookId, int Ratings)>();
+                foreach (var bs in seriesResult.SeriesByPk.BookSeries)
+                {
+                    var pos = bs.Position ?? "none";
+                    if (bs.Book == null || pos == "none")
+                    {
+                        continue;
+                    }
+
+                    var ratings = bs.Book.RatingsCount ?? 0;
+
+                    if (!byPosition.TryGetValue(pos, out var existing) || ratings > existing.Ratings)
+                    {
+                        byPosition[pos] = (bs.Book.Id, ratings);
+                    }
+                }
+
+                foreach (var kvp in byPosition)
+                {
+                    result.Add((HardcoverIdHelper.BookId(kvp.Value.BookId), kvp.Key));
+                }
+            }
+            catch (global::System.Exception ex)
+            {
+                _logger.Warn(ex, "Failed to look up series by ID {0}", foreignSeriesId);
+            }
+
+            return result;
+        }
+
+        public List<(int Id, string Name, string Slug, int BooksCount, string ImageUrl)> SearchForNewSeries(string term)
+        {
+            var results = new List<(int Id, string Name, string Slug, int BooksCount, string ImageUrl)>();
+
+            try
+            {
+                var searchData = ExecuteQuery<HardcoverSearchData>(
+                    HardcoverQueries.SearchSeries,
+                    new { q = term });
+
+                if (searchData?.Search?.Results == null)
+                {
+                    return results;
+                }
+
+                var typesenseResult = searchData.Search.Results.ToObject<TypesenseResponse>();
+
+                if (typesenseResult?.Hits == null)
+                {
+                    return results;
+                }
+
+                foreach (var hit in typesenseResult.Hits.Take(10))
+                {
+                    var doc = hit.Document;
+                    if (doc == null)
+                    {
+                        continue;
+                    }
+
+                    results.Add((
+                        doc.Id,
+                        doc.Name ?? doc.Title ?? "Unknown",
+                        doc.Slug ?? string.Empty,
+                        doc.BooksCount ?? 0,
+                        doc.Image?.Url ?? string.Empty));
+                }
+            }
+            catch (global::System.Exception ex)
+            {
+                _logger.Warn(ex, "Failed to search series for: {0}", term);
+            }
+
+            return results;
         }
 
         // ISearchForNewEntity
