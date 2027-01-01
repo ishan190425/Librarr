@@ -145,19 +145,39 @@ namespace Readarr.Api.V1.Series
                 return NotFound();
             }
 
-            var bookIds = links.Select(l => l.BookId).ToList();
-            var existingBooks = _bookService.GetBooks(bookIds);
+            var bookIds = links.Select(l => l.BookId).Where(bid => bid > 0).Distinct().ToList();
+
+            List<Book> existingBooks;
+            try
+            {
+                existingBooks = _bookService.GetBooks(bookIds);
+            }
+            catch
+            {
+                existingBooks = bookIds.SelectMany(bid =>
+                {
+                    try
+                    {
+                        return new[] { _bookService.GetBook(bid) };
+                    }
+                    catch
+                    {
+                        return global::System.Array.Empty<Book>();
+                    }
+                }).ToList();
+            }
 
             var addedCount = 0;
             var seedBook = existingBooks.FirstOrDefault();
             if (seedBook != null)
             {
                 var existingForeignIds = existingBooks.Select(b => b.ForeignBookId).ToHashSet();
-                var seriesWorkIds = _configService.MetadataSourceType.Equals("Hardcover", global::System.StringComparison.OrdinalIgnoreCase)
-                    ? _hardcoverProxy.GetSeriesWorkIds(seedBook.ForeignBookId)
-                    : _openLibraryProxy.GetSeriesWorkIds(seedBook.ForeignBookId);
+                var seriesWorkIdsWithPositions = _configService.MetadataSourceType.Equals("Hardcover", global::System.StringComparison.OrdinalIgnoreCase)
+                    ? _hardcoverProxy.GetSeriesWorkIdsWithPositions(seedBook.ForeignBookId)
+                    : _openLibraryProxy.GetSeriesWorkIds(seedBook.ForeignBookId)
+                        .Select(wid => (WorkId: wid, Position: string.Empty)).ToList();
 
-                foreach (var workId in seriesWorkIds)
+                foreach (var (workId, position) in seriesWorkIdsWithPositions)
                 {
                     if (existingForeignIds.Contains(workId))
                     {
@@ -176,9 +196,25 @@ namespace Readarr.Api.V1.Series
                             }
                         };
 
-                        _addBookService.AddBook(newBook);
+                        var addedBook = _addBookService.AddBook(newBook);
                         addedCount++;
-                        _logger.Info("Added series book {0} from Open Library", workId);
+
+                        if (addedBook?.Id > 0)
+                        {
+                            int.TryParse(position, out var posInt);
+                            var link = new SeriesBookLink
+                            {
+                                SeriesId = id,
+                                BookId = addedBook.Id,
+                                Position = position,
+                                SeriesPosition = posInt,
+                                IsPrimary = true
+                            };
+
+                            _seriesBookLinkRepository.Insert(link);
+                        }
+
+                        _logger.Info("Added series book {0} at position {1}", workId, position);
                     }
                     catch (global::System.Exception ex)
                     {
@@ -187,10 +223,22 @@ namespace Readarr.Api.V1.Series
                 }
             }
 
+            // Clean up any orphan links and reload
             var updatedLinks = _seriesBookLinkRepository.GetLinksBySeries(id);
-            var allBookIds = updatedLinks.Select(l => l.BookId).ToList();
-            _bookService.SetMonitored(allBookIds, true);
-            _commandQueueManager.Push(new BookSearchCommand(allBookIds));
+            var orphanLinks = updatedLinks.Where(l => l.BookId <= 0).ToList();
+
+            foreach (var orphan in orphanLinks)
+            {
+                _seriesBookLinkRepository.Delete(orphan.Id);
+            }
+
+            var allBookIds = updatedLinks.Select(l => l.BookId).Where(bid => bid > 0).Distinct().ToList();
+
+            if (allBookIds.Any())
+            {
+                _bookService.SetMonitored(allBookIds, true);
+                _commandQueueManager.Push(new BookSearchCommand(allBookIds));
+            }
 
             return Ok(new { monitored = allBookIds.Count, added = addedCount });
         }

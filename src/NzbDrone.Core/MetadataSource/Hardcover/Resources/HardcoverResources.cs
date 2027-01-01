@@ -73,6 +73,10 @@ namespace NzbDrone.Core.MetadataSource.Hardcover.Resources
         public string ReleaseDate { get; set; }
 
         public int? Pages { get; set; }
+
+        [JsonProperty("language_id")]
+        public int? LanguageId { get; set; }
+
         public double? Rating { get; set; }
 
         [JsonProperty("ratings_count")]

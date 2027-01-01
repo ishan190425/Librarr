@@ -290,9 +290,9 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                     return result;
                 }
 
-                // Deduplicate by position — pick the book with the highest ID
-                // (usually the canonical English edition) for each position
-                var byPosition = new Dictionary<string, int>();
+                // Deduplicate by position — prefer the book with the most ratings
+                // (the canonical English edition is almost always the most popular)
+                var byPosition = new Dictionary<string, (int BookId, int Ratings)>();
                 foreach (var bs in seriesResult.SeriesByPk.BookSeries)
                 {
                     var pos = bs.Position ?? "none";
@@ -301,27 +301,22 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
                         continue;
                     }
 
-                    // Skip entries with no position (companion material)
                     if (pos == "none")
                     {
                         continue;
                     }
 
-                    // Pick the book with the most readable English title
-                    // (heuristic: shortest title for each position is usually
-                    // the canonical English version, not "Percy Jackson and the
-                    // Olympians, Book One by Riordan, Rick(Author)...")
-                    var title = bs.Book.Title ?? string.Empty;
-                    if (!byPosition.ContainsKey(pos) || title.Length < (seriesResult.SeriesByPk.BookSeries
-                        .FirstOrDefault(x => x.Book?.Id == byPosition[pos])?.Book?.Title?.Length ?? int.MaxValue))
+                    var ratings = bs.Book.RatingsCount ?? 0;
+
+                    if (!byPosition.TryGetValue(pos, out var existing) || ratings > existing.Ratings)
                     {
-                        byPosition[pos] = bs.Book.Id;
+                        byPosition[pos] = (bs.Book.Id, ratings);
                     }
                 }
 
-                foreach (var bookId in byPosition.Values)
+                foreach (var kvp in byPosition)
                 {
-                    result.Add(HardcoverIdHelper.BookId(bookId));
+                    result.Add(HardcoverIdHelper.BookId(kvp.Value.BookId));
                 }
 
                 _logger.Debug("Series has {0} unique positions for book {1}", result.Count, foreignBookId);
@@ -329,6 +324,75 @@ namespace NzbDrone.Core.MetadataSource.Hardcover
             catch (global::System.Exception ex)
             {
                 _logger.Warn(ex, "Failed to look up series for {0}", foreignBookId);
+            }
+
+            return result;
+        }
+
+        public List<(string WorkId, string Position)> GetSeriesWorkIdsWithPositions(string foreignBookId)
+        {
+            var result = new List<(string WorkId, string Position)>();
+            var numericId = HardcoverIdHelper.ParseNumericId(foreignBookId);
+            if (!numericId.HasValue)
+            {
+                return result;
+            }
+
+            try
+            {
+                var bookResult = ExecuteQuery<HardcoverBookData>(
+                    HardcoverQueries.GetBookById,
+                    new { id = numericId.Value });
+
+                if (bookResult?.BookByPk?.BookSeries == null || bookResult.BookByPk.BookSeries.Count == 0)
+                {
+                    return result;
+                }
+
+                var seriesId = bookResult.BookByPk.BookSeries[0].Series?.Id;
+                if (!seriesId.HasValue)
+                {
+                    return result;
+                }
+
+                var cacheKey = $"hc:series:{seriesId.Value}";
+
+                HardcoverSeriesData SeriesFactory() => ExecuteQuery<HardcoverSeriesData>(
+                    HardcoverQueries.GetSeriesById,
+                    new { id = seriesId.Value });
+
+                var seriesResult = _cache.GetOrAdd(cacheKey, SeriesFactory, DateTimeOffset.UtcNow.Add(SeriesCacheTtl));
+
+                if (seriesResult?.SeriesByPk?.BookSeries == null)
+                {
+                    return result;
+                }
+
+                var byPosition = new Dictionary<string, (int BookId, int Ratings)>();
+                foreach (var bs in seriesResult.SeriesByPk.BookSeries)
+                {
+                    var pos = bs.Position ?? "none";
+                    if (bs.Book == null || pos == "none")
+                    {
+                        continue;
+                    }
+
+                    var ratings = bs.Book.RatingsCount ?? 0;
+
+                    if (!byPosition.TryGetValue(pos, out var existing) || ratings > existing.Ratings)
+                    {
+                        byPosition[pos] = (bs.Book.Id, ratings);
+                    }
+                }
+
+                foreach (var kvp in byPosition)
+                {
+                    result.Add((HardcoverIdHelper.BookId(kvp.Value.BookId), kvp.Key));
+                }
+            }
+            catch (global::System.Exception ex)
+            {
+                _logger.Warn(ex, "Failed to look up series with positions for {0}", foreignBookId);
             }
 
             return result;
