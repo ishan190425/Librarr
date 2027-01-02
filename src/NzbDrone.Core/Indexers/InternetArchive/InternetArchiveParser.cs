@@ -46,21 +46,45 @@ namespace NzbDrone.Core.Indexers.InternetArchive
                     }
                 }
 
-                var bestFormat = PreferredFormats.FirstOrDefault(pf => formats.Any(f => f.Contains(pf, StringComparison.OrdinalIgnoreCase)));
+                // Skip DRM-encrypted items
+                if (formats.Any(f => f.Contains("ACS Encrypted", StringComparison.OrdinalIgnoreCase)
+                    || f.Contains("LCP Encrypted", StringComparison.OrdinalIgnoreCase)))
+                {
+                    // Only skip if there's no unencrypted version of the format
+                    var hasUnencryptedEpub = formats.Contains("EPUB") &&
+                        !formats.All(f => f.Contains("Encrypted", StringComparison.OrdinalIgnoreCase) || !f.Contains("EPUB", StringComparison.OrdinalIgnoreCase));
+
+                    if (!hasUnencryptedEpub && !formats.Contains("Text PDF"))
+                    {
+                        continue;
+                    }
+                }
+
+                var bestFormat = PreferredFormats.FirstOrDefault(pf =>
+                    formats.Any(f => f.Equals(pf, StringComparison.OrdinalIgnoreCase)
+                        || (f.Equals("Text PDF", StringComparison.OrdinalIgnoreCase) && pf == "PDF")));
 
                 if (bestFormat == null)
                 {
-                    bestFormat = "PDF";
+                    continue;
                 }
 
                 var ext = bestFormat.ToLowerInvariant();
                 var displayTitle = creator != null ? $"{title} - {creator} [{bestFormat}]" : $"{title} [{bestFormat}]";
 
+                // IA download URLs use /download/{identifier}/{filename}
+                // The filename is typically "{title}.{ext}" or "{title} - {creator}.{ext}"
+                // Use the metadata endpoint pattern: try title first, then identifier
+                var safeTitle = title?.Replace("/", "_")?.Replace("\\", "_") ?? identifier;
+                var downloadFile = creator != null
+                    ? $"{safeTitle} - {creator}.{ext}"
+                    : $"{safeTitle}.{ext}";
+
                 var release = new ReleaseInfo
                 {
-                    Guid = $"ia-{identifier}",
+                    Guid = $"ia-{identifier}-{ext}",
                     Title = displayTitle,
-                    DownloadUrl = $"https://archive.org/download/{identifier}/{identifier}.{ext}",
+                    DownloadUrl = $"https://archive.org/download/{Uri.EscapeDataString(identifier)}/{Uri.EscapeDataString(downloadFile)}",
                     InfoUrl = $"https://archive.org/details/{identifier}",
                     Size = itemSize,
                     DownloadProtocol = DownloadProtocol.Http,

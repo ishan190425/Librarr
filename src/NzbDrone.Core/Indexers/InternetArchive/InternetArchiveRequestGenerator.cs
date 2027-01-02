@@ -13,7 +13,7 @@ namespace NzbDrone.Core.Indexers.InternetArchive
         {
             var pageableRequests = new IndexerPageableRequestChain();
 
-            var url = $"{Settings.BaseUrl}/advancedsearch.php?q=mediatype:texts&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=format&fl[]=item_size&output=json&rows=20&sort[]=addeddate+desc";
+            var url = $"{Settings.BaseUrl}/advancedsearch.php?q=mediatype:texts+-collection:inlibrary&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=format&fl[]=item_size&output=json&rows=20&sort[]=addeddate+desc";
 
             pageableRequests.Add(GetRequest(url));
 
@@ -27,7 +27,7 @@ namespace NzbDrone.Core.Indexers.InternetArchive
             var query = Uri.EscapeDataString(searchCriteria.BookQuery);
             var author = Uri.EscapeDataString(searchCriteria.AuthorQuery);
 
-            var url = $"{Settings.BaseUrl}/advancedsearch.php?q={author}+{query}+AND+mediatype:texts&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=format&fl[]=item_size&output=json&rows=20";
+            var url = $"{Settings.BaseUrl}/advancedsearch.php?q={author}+{query}+AND+mediatype:texts+-collection:inlibrary&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=format&fl[]=item_size&output=json&rows=20";
 
             pageableRequests.Add(GetRequest(url));
 
@@ -40,7 +40,7 @@ namespace NzbDrone.Core.Indexers.InternetArchive
 
             var author = Uri.EscapeDataString(searchCriteria.AuthorQuery);
 
-            var url = $"{Settings.BaseUrl}/advancedsearch.php?q={author}+AND+mediatype:texts&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=format&fl[]=item_size&output=json&rows=20";
+            var url = $"{Settings.BaseUrl}/advancedsearch.php?q={author}+AND+mediatype:texts+-collection:inlibrary&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=format&fl[]=item_size&output=json&rows=20";
 
             pageableRequests.Add(GetRequest(url));
 
