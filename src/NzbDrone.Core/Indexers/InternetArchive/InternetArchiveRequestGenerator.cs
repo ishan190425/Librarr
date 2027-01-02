@@ -24,8 +24,16 @@ namespace NzbDrone.Core.Indexers.InternetArchive
         {
             var pageableRequests = new IndexerPageableRequestChain();
 
+            if (!string.IsNullOrEmpty(searchCriteria.BookIsbn))
+            {
+                var isbnUrl = $"{Settings.BaseUrl}/advancedsearch.php?q=isbn:{searchCriteria.BookIsbn}+AND+mediatype:texts+-collection:inlibrary&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=format&fl[]=item_size&output=json&rows=20";
+                pageableRequests.Add(GetRequest(isbnUrl));
+            }
+
             var query = Uri.EscapeDataString(searchCriteria.BookQuery);
             var author = Uri.EscapeDataString(searchCriteria.AuthorQuery);
+
+            pageableRequests.AddTier();
 
             var url = $"{Settings.BaseUrl}/advancedsearch.php?q={author}+{query}+AND+mediatype:texts+-collection:inlibrary&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=format&fl[]=item_size&output=json&rows=20";
 

@@ -64,6 +64,18 @@ namespace NzbDrone.Core.Parser
             new Regex(@"^(?<author>.+?)\W*(?<discography>Discography|Discografia)",
                 RegexOptions.IgnoreCase | RegexOptions.Compiled),
 
+            //Author - Complete Collection/Series/Box Set/Anthology
+            new Regex(@"^(?<author>.+?)(?: - )(?<discography>Complete\s+(?:Collection|Series|Works|Books?)|Box\s*Set|Anthology|(?:All|Entire)\s+(?:Books?|Novels?|Series)).+?(?<endyear>\d{4})?",
+                RegexOptions.IgnoreCase | RegexOptions.Compiled),
+
+            //Author Complete Collection/Series (no dash)
+            new Regex(@"^(?<author>.+?)\W+(?<discography>Complete\s+(?:Collection|Series|Works|Books?)|Box\s*Set|Anthology|(?:All|Entire)\s+(?:Books?|Novels?|Series))",
+                RegexOptions.IgnoreCase | RegexOptions.Compiled),
+
+            //Author - Series Name Books 1-7 / (1-7) / #1-7
+            new Regex(@"^(?<author>.+?)(?: - )(?<book>.+?)(?<discography>\s+Books?\s*(?:#?\d+\s*-\s*\d+)|\s*\(\s*\d+\s*-\s*\d+\s*\)|\s*#\d+\s*-\s*\d+)",
+                RegexOptions.IgnoreCase | RegexOptions.Compiled),
+
             //MyAnonaMouse - Title by Author [lang / pdf]
             new Regex(@"^(?<book>.+)\bby\b(?<author>.+?)(?:\[|\()",
                 RegexOptions.IgnoreCase | RegexOptions.Compiled),

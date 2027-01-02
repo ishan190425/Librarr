@@ -70,6 +70,16 @@ namespace NzbDrone.Core.Indexers.Newznab
 
             if (SupportsSearch)
             {
+                if (!string.IsNullOrEmpty(searchCriteria.BookIsbn))
+                {
+                    pageableRequests.AddTier();
+
+                    pageableRequests.Add(GetPagedRequests(MaxPages,
+                        Settings.Categories,
+                        "search",
+                        $"&q={searchCriteria.BookIsbn}"));
+                }
+
                 pageableRequests.AddTier();
 
                 pageableRequests.Add(GetPagedRequests(MaxPages,

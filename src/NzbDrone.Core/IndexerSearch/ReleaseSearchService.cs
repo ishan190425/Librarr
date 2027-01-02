@@ -106,7 +106,7 @@ namespace NzbDrone.Core.IndexerSearch
 
             searchSpec.BookTitle = edition?.Title ?? book.Title;
 
-            // searchSpec.BookIsbn = book.Isbn13;
+            searchSpec.BookIsbn = edition?.Isbn13;
             if (book.ReleaseDate.HasValue)
             {
                 searchSpec.BookYear = book.ReleaseDate.Value.Year;
